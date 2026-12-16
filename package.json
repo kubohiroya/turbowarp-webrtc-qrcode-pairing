@@ -1,6 +1,6 @@
 {
   "name": "@kubohiroya/turbowarp-webrtc-qrcode-pairing",
-  "version": "0.7.2",
+  "version": "0.8.0",
   "description": "TurboWarp extension that pairs WebRTC peers by carrying offers and answers as QR codes.",
   "author": {
     "name": "Hiroya Kubo",
@@ -65,9 +65,9 @@
   },
   "devDependencies": {
     "@eslint/js": "^9.39.5",
-    "@kubohiroya/turbowarp-extension-manifest": "^0.9.1",
-    "@kubohiroya/turbowarp-zxing": "^0.11.1",
-    "@kubohiroya/vite-plugin-turbowarp-extension": "^0.12.0",
+    "@kubohiroya/turbowarp-extension-manifest": "^0.10.2",
+    "@kubohiroya/turbowarp-zxing": "^0.12.0",
+    "@kubohiroya/vite-plugin-turbowarp-extension": "^1.0.2",
     "@types/node": "^24.13.3",
     "eslint": "^9.39.5",
     "typescript": "^5.9.3",
@@ -78,8 +78,8 @@
     "@kubohiroya/turbowarp-extension-data-editor": "^0.11.5"
   },
   "peerDependencies": {
-    "@kubohiroya/turbowarp-camera-source": "^0.25.0",
-    "@kubohiroya/turbowarp-zxing": "^0.11.0",
+    "@kubohiroya/turbowarp-camera-source": "^0.26.2",
+    "@kubohiroya/turbowarp-zxing": "^0.12.0",
     "@kubohiroya/turbowarp-webrtc": "^0.9.0"
   },
   "peerDependenciesMeta": {
