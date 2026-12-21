@@ -1,7 +1,7 @@
 # 同梱する実拡張
 
-QR pairingのcompanionを元のdistから無変更でコピーしています。ライセンスは各 `.LICENSE`。
+QR pairingのcompanionを公式カタログ（[extensions-v1.json](https://kubohiroya.github.io/turbowarp-plus-packages/extensions-v1.json)）に載っている配布物からバイト単位で無変更のままコピーし、サンプルにもそのまま埋め込んでいます。ハッシュがカタログと一致するため、TurboWarp Plus Editor は権限確認を出しません。ライセンスは各 `.LICENSE`。
 
-- kubohiroyawebrtc: [3e585493c88ac8dd20f48063ba43d396684e8135](https://github.com/kubohiroya/turbowarp-webrtc/tree/3e585493c88ac8dd20f48063ba43d396684e8135), SHA256 `520562dc05409c5290dcdad7cb4c3afcc61977170a42f6c634401a4d6464825c`
-- kubohiroyacamerasource: [9d234c265985589d26c2e2584175eb4ada3e2407](https://github.com/kubohiroya/turbowarp-camera-source/tree/9d234c265985589d26c2e2584175eb4ada3e2407), SHA256 `a28ee94053abe0950afd7be49c2996b277c4a1b2ff86987257dde4210c6aa552`
-- kubohiroyazxing: [30a84b37efc2a1fc6c5e063ed9b6f76b95d385b1](https://github.com/kubohiroya/turbowarp-zxing/tree/30a84b37efc2a1fc6c5e063ed9b6f76b95d385b1), SHA256 `cfaeb20f8e037a2993588e9393c55908e2702a521e6d5efe555f4150932fde44`
+- kubohiroyawebrtc: [@kubohiroya/turbowarp-webrtc@0.9.2](https://cdn.jsdelivr.net/npm/@kubohiroya/turbowarp-webrtc@0.9.2/dist/), SHA256 `cdac662d7d113fc6f68bded215494a3e6d86ae39c7ece0e3a242fcab54ef3424`
+- kubohiroyacamerasource: [@kubohiroya/turbowarp-camera-source@0.26.2](https://cdn.jsdelivr.net/npm/@kubohiroya/turbowarp-camera-source@0.26.2/dist/), SHA256 `ddbee5467cffc07f3cea8aedb65922287819d445d73cf8f92dc869ca824cc49f`
+- kubohiroyazxing: [@kubohiroya/turbowarp-zxing@0.12.0](https://cdn.jsdelivr.net/npm/@kubohiroya/turbowarp-zxing@0.12.0/dist/), SHA256 `8ddb731c86e17d94fe856e6a433ac635161679217d4de4177a8fb39fd6dfec9f`

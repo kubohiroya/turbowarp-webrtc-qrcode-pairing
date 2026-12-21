@@ -9,27 +9,27 @@
         "id": "kubohiroyawebrtc",
         "unsandboxed": true,
         "bundle": "samples/dependencies/turbowarp-webrtc.js",
-        "sha256": "520562dc05409c5290dcdad7cb4c3afcc61977170a42f6c634401a4d6464825c",
+        "sha256": "cdac662d7d113fc6f68bded215494a3e6d86ae39c7ece0e3a242fcab54ef3424",
         "repository": "https://github.com/kubohiroya/turbowarp-webrtc",
-        "revision": "3e585493c88ac8dd20f48063ba43d396684e8135",
+        "revision": "npm:@kubohiroya/turbowarp-webrtc@0.9.2",
         "license": "MPL-2.0"
       },
       {
         "id": "kubohiroyacamerasource",
         "unsandboxed": true,
         "bundle": "samples/dependencies/camera-source.js",
-        "sha256": "a28ee94053abe0950afd7be49c2996b277c4a1b2ff86987257dde4210c6aa552",
+        "sha256": "ddbee5467cffc07f3cea8aedb65922287819d445d73cf8f92dc869ca824cc49f",
         "repository": "https://github.com/kubohiroya/turbowarp-camera-source",
-        "revision": "9d234c265985589d26c2e2584175eb4ada3e2407",
+        "revision": "npm:@kubohiroya/turbowarp-camera-source@0.26.2",
         "license": "MPL-2.0"
       },
       {
         "id": "kubohiroyazxing",
         "unsandboxed": true,
         "bundle": "samples/dependencies/zxing.js",
-        "sha256": "cfaeb20f8e037a2993588e9393c55908e2702a521e6d5efe555f4150932fde44",
+        "sha256": "8ddb731c86e17d94fe856e6a433ac635161679217d4de4177a8fb39fd6dfec9f",
         "repository": "https://github.com/kubohiroya/turbowarp-zxing",
-        "revision": "30a84b37efc2a1fc6c5e063ed9b6f76b95d385b1",
+        "revision": "npm:@kubohiroya/turbowarp-zxing@0.12.0",
         "license": "MPL-2.0"
       }
     ],
@@ -50,7 +50,7 @@
           "equals": "Ready"
         }
       ],
-      "requirements": "同一LANのカメラ・画面付き実2端末、HTTPS対応ブラウザ、カメラ許可。WebRTC/Camera Source/ZXingの実distをID/SHA256/commit/license付きで同梱。ZXingデコーダのWASMも実distに同梱され、スキャン時のCDN取得は不要。sampleだけQR pairing起動フラグを初期化中にONにし、元のglobal descriptorを復元。本体既定OFFは維持。",
+      "requirements": "同一LANのカメラ・画面付き実2端末、HTTPS対応ブラウザ、カメラ許可。WebRTC/Camera Source/ZXingの公式カタログ版distを無変更・ID/SHA256/npm版/license付きで同梱。ZXingデコーダのWASMも実distに同梱され、スキャン時のCDN取得は不要。sampleだけQR pairing起動フラグを初期化中にONにし、元のglobal descriptorを復元。本体既定OFFは維持。",
       "unverified": "実2端末の光学QR読取・カメラ許可・実WASMによるQR読取・接続完了・実ネットワークは未検証。自動検証は未接続初期状態とanswer待機/取消のみに限定。"
     }
   ]

@@ -172,7 +172,8 @@ export async function buildSamples({check = false} = {}) {
       const source = await readFile(new URL(dep.bundle, root));
       assert.equal(createHash('sha256').update(source).digest('hex'), dep.sha256, 'Dependency checksum');
       assert.ok(source.toString().includes(`// ID: ${dep.id}\n`), 'Dependency bundle ID');
-      project.extensionURLs[dep.id] = `data:application/javascript;base64,${Buffer.from(withSecurityMetadata(source.toString(), dep)).toString('base64')}`;
+      // Embed the official build verbatim so its digest matches the catalog and the Editor trusts it.
+      project.extensionURLs[dep.id] = `data:application/javascript;base64,${source.toString('base64')}`;
     }
     entries.set('project.json', Buffer.from(`${JSON.stringify(project)}\n`));
     const output = new URL(`samples/${sample.name}.sb3`, root);
