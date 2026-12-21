@@ -83,6 +83,29 @@ export function withSecurityMetadata(bundle, extension, code = bundle) {
   return `${metadata}\n// Unsandboxed: ${requirement}\n\n${code}`;
 }
 
+/** The extension build with this sample's startup flags, shipped beside the plain build and embedded as is. */
+export function startupFlagsVariantPath(extension) {
+  return extension.bundle.replace(/\.js$/, '.startup-flags.js');
+}
+
+export function startupFlagsVariant(bundle, extension) {
+  return withSecurityMetadata(bundle, extension, withStartupFlags(bundle, extension.startupFlags ?? {}));
+}
+
+/** Write or check the startup-flags build. The Editor trusts it by the digest the catalog lists for it. */
+export async function buildStartupFlagsVariant({check = false} = {}) {
+  const {extension} = manifest;
+  if (!extension.startupFlags) return undefined;
+  const code = startupFlagsVariant(await readFile(new URL(extension.bundle, root), 'utf8'), extension);
+  const output = new URL(startupFlagsVariantPath(extension), root);
+  if (check) {
+    assert.equal(await readFile(output, 'utf8'), code, `Stale ${startupFlagsVariantPath(extension)}; run pnpm run build`);
+  } else {
+    await writeFile(output, code);
+  }
+  return code;
+}
+
 export async function buildSamples({check = false} = {}) {
   const {extension, baseURL, samples} = manifest;
   const base = new URL(baseURL);
@@ -93,6 +116,7 @@ export async function buildSamples({check = false} = {}) {
   assert.equal(typeof extension.unsandboxed, 'boolean', 'Declare the sandbox requirement explicitly');
   const bundle = await readFile(new URL(extension.bundle, root), 'utf8');
   assert.ok(bundle.includes(`// ID: ${extension.id}\n`), 'Bundle ID must match samples/manifest.json');
+  const variant = await buildStartupFlagsVariant({check});
   const definitions = JSON.parse(await readFile(new URL('src/block-definitions.json', root), 'utf8'));
   const opcodes = new Set(definitions.blocks.filter(block => block.opcode).map(block => `${extension.id}_${block.opcode}`));
   const menuOpcodes = new Set(definitions.blocks.flatMap(block =>
@@ -140,7 +164,7 @@ export async function buildSamples({check = false} = {}) {
     // TurboWarp offers the unsandboxed consent checkbox for embedded data URLs.
     // Arbitrary HTTPS extension URLs from projects are always loaded sandboxed.
     const extensionURL = extension.unsandboxed
-      ? `data:application/javascript;base64,${Buffer.from(withSecurityMetadata(bundle, extension, withStartupFlags(bundle, extension.startupFlags ?? {}))).toString('base64')}`
+      ? `data:application/javascript;base64,${Buffer.from(variant ?? startupFlagsVariant(bundle, extension)).toString('base64')}`
       : new URL(extension.bundle, base).href;
     project.extensionURLs = {[extension.id]: extensionURL};
     for (const dep of dependencies) {
@@ -163,5 +187,6 @@ export async function buildSamples({check = false} = {}) {
 }
 
 if (process.argv[1] && fileURLToPath(import.meta.url) === resolve(process.argv[1])) {
-  await buildSamples({check: process.argv.includes('--check')});
+  if (process.argv.includes('--variant')) await buildStartupFlagsVariant();
+  else await buildSamples({check: process.argv.includes('--check')});
 }

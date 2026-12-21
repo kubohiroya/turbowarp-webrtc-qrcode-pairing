@@ -48,7 +48,7 @@
   "scripts": {
     "dev": "vite build --watch",
     "typecheck": "tsc --noEmit",
-    "build": "vite build",
+    "build": "vite build && node scripts/build-samples.mjs --variant",
     "build:flagged": "node scripts/build-flagged.ts",
     "lint": "eslint src tests scripts vite.config.ts",
     "test": "vitest run",
@@ -135,6 +135,19 @@
           ]
         }
       ]
-    }
+    },
+    "catalog": [
+      {
+        "artifact": "dist/webrtc-qrcode-pairing.js",
+        "variants": [
+          "dist/webrtc-qrcode-pairing.startup-flags.js"
+        ],
+        "dependencies": [
+          "kubohiroyacamerasource",
+          "kubohiroyazxing",
+          "kubohiroyawebrtc"
+        ]
+      }
+    ]
   }
 }
