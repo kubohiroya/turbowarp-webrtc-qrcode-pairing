@@ -48,7 +48,7 @@
   "scripts": {
     "dev": "vite build --watch",
     "typecheck": "tsc --noEmit",
-    "build": "vite build",
+    "build": "vite build && node scripts/build-samples.mjs --variant",
     "build:flagged": "node scripts/build-flagged.ts",
     "lint": "eslint src tests scripts vite.config.ts",
     "test": "vitest run",
@@ -80,7 +80,7 @@
   "peerDependencies": {
     "@kubohiroya/turbowarp-camera-source": "^0.26.2",
     "@kubohiroya/turbowarp-zxing": "^0.12.0",
-    "@kubohiroya/turbowarp-webrtc": "^0.9.0"
+    "@kubohiroya/turbowarp-webrtc": "^0.9.2"
   },
   "peerDependenciesMeta": {
     "@kubohiroya/turbowarp-webrtc": {
@@ -135,6 +135,19 @@
           ]
         }
       ]
-    }
+    },
+    "catalog": [
+      {
+        "artifact": "dist/webrtc-qrcode-pairing.js",
+        "variants": [
+          "dist/webrtc-qrcode-pairing.startup-flags.js"
+        ],
+        "dependencies": [
+          "kubohiroyacamerasource",
+          "kubohiroyazxing",
+          "kubohiroyawebrtc"
+        ]
+      }
+    ]
   }
 }

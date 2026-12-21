@@ -1,6 +1,7 @@
 import {Buffer} from 'node:buffer';
 import assert from 'node:assert/strict';
 import {spawnSync} from 'node:child_process';
+import {createHash} from 'node:crypto';
 import {cp, mkdtemp, readFile, rm, writeFile} from 'node:fs/promises';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
@@ -147,9 +148,16 @@ test('every embedded extension in the committed SB3s has visible security metada
       const header = source.slice(0, 16384).match(/^\s*(?:(?:\/\/[^\n]*(?:\n|$))|(?:\/\*[\s\S]*?\*\/)\s*)*/)[0];
       assert.ok(header.includes(`// ID: ${id}\n`), `${id}: visible ID`);
       assert.match(header, /^\/\/ Name: .+/m);
-      const declaration = [manifest.extension, ...(manifest.extension.dependencies ?? [])].find(entry => entry.id === id);
-      assert.equal(typeof declaration.unsandboxed, 'boolean');
-      assert.ok(header.includes(`// Unsandboxed: ${declaration.unsandboxed ? 'required' : 'not-needed'}\n`), `${id}: visible sandbox requirement`);
+      const dependency = (manifest.extension.dependencies ?? []).find(entry => entry.id === id);
+      if (dependency) {
+        // Companions are the official builds, byte for byte, so the catalog digest matches.
+        const digest = createHash('sha256').update(Buffer.from(url.split(',')[1], 'base64')).digest('hex');
+        assert.equal(digest, dependency.sha256, `${id}: embedded bytes must be the pinned official build`);
+        continue;
+      }
+      assert.equal(id, manifest.extension.id, `${id}: undeclared embedded extension`);
+      assert.equal(typeof manifest.extension.unsandboxed, 'boolean');
+      assert.ok(header.includes(`// Unsandboxed: ${manifest.extension.unsandboxed ? 'required' : 'not-needed'}\n`), `${id}: visible sandbox requirement`);
     }
   }
 });

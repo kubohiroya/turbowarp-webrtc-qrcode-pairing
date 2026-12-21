@@ -16,7 +16,7 @@ var extensionConfig = {
 	author: "Hiroya Kubo",
 	license: "MPL-2.0",
 	unsandboxed: true,
-	blockIconURI: "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA0OCA0OCI+PGNpcmNsZSBjeD0iMTIiIGN5PSIyNCIgcj0iNiIgZmlsbD0iIzRDOTdGRiIvPjxjaXJjbGUgY3g9IjM2IiBjeT0iMjQiIHI9IjYiIGZpbGw9IiM0Qzk3RkYiLz48cGF0aCBkPSJNMTggMjRoMTIiIGZpbGw9Im5vbmUiIHN0cm9rZT0iIzU5QzA1OSIgc3Ryb2tlLXdpZHRoPSIzIiBzdHJva2UtbGluZWNhcD0icm91bmQiIHN0cm9rZS1saW5lam9pbj0icm91bmQiLz48cGF0aCBkPSJNMjQgMTlsNSA1LTUgNS01LTV6IiBmaWxsPSIjNTlDMDU5Ii8+PC9zdmc+"
+	blockIconURI: "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA0OCA0OCI+CiAgPGNpcmNsZSBjeD0iOCIgY3k9IjI0IiByPSI2LjUiIGZpbGw9IiM0Qzk3RkYiLz48Y2lyY2xlIGN4PSI0MCIgY3k9IjI0IiByPSI2LjUiIGZpbGw9IiM0Qzk3RkYiLz4KICA8cmVjdCB4PSIxNiIgeT0iMTYiIHdpZHRoPSIxNiIgaGVpZ2h0PSIxNiIgcng9IjQiIGZpbGw9IiNGRkFCMTkiLz4KICA8ZyBmaWxsPSIjZmZmIj4KICAgIDxyZWN0IHg9IjE4LjQiIHk9IjIzIiB3aWR0aD0iMi41IiBoZWlnaHQ9IjYuNSIgcng9Ii43Ii8+CiAgICA8cGF0aCBkPSJNMjIgMjkuNXYtNi40bDMuNC00LjdjLjctMSAyLjItLjQgMiAxbC0uNCAzaDEuOWMxLjEgMCAxLjggMSAxLjUgMmwtMS40IDUuMVoiLz4KICA8L2c+Cjwvc3ZnPgo="
 };
 var block_editor_fixed_inputs_schema_default = {
 	$schema: "http://json-schema.org/draft-07/schema#",
@@ -201,21 +201,40 @@ function registerFixedInputEditors(scratch, runtime, visibleBlocks) {
 		return typeof block.opcode === "string" ? [block.opcode] : [];
 	}));
 	const events = runtime;
+	const definitions = fixedInputEditorOptions().filter((options) => options.opcodes.some((opcode) => visibleOpcodes.has(opcode.slice(17))));
 	const removers = [];
-	let active = true;
-	const dispose = () => {
-		if (!active) return;
-		active = false;
-		events?.off?.("RUNTIME_DISPOSED", dispose);
+	let state = "registered";
+	const release = () => {
 		for (const remove of removers.splice(0).reverse()) remove();
 	};
-	try {
-		for (const options of fixedInputEditorOptions()) if (options.opcodes.some((opcode) => visibleOpcodes.has(opcode.slice(17)))) removers.push(api.registerFixedInputEditor.call(api, options));
-		events?.on?.("RUNTIME_DISPOSED", dispose);
-	} catch (error) {
-		dispose();
-		throw error;
-	}
+	const register = () => {
+		try {
+			for (const options of definitions) removers.push(api.registerFixedInputEditor.call(api, options));
+		} catch (error) {
+			release();
+			throw error;
+		}
+	};
+	const releaseForRuntimeDispose = () => {
+		if (state !== "registered") return;
+		state = "released";
+		release();
+	};
+	const restoreAfterProjectLoad = () => {
+		if (state !== "released") return;
+		register();
+		state = "registered";
+	};
+	const dispose = () => {
+		if (state === "disposed") return;
+		state = "disposed";
+		events?.off?.("RUNTIME_DISPOSED", releaseForRuntimeDispose);
+		events?.off?.("PROJECT_LOADED", restoreAfterProjectLoad);
+		release();
+	};
+	register();
+	events?.on?.("RUNTIME_DISPOSED", releaseForRuntimeDispose);
+	events?.on?.("PROJECT_LOADED", restoreAfterProjectLoad);
 	return dispose;
 }
 var block_definitions_default = {
