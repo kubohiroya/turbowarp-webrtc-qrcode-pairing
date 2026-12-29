@@ -4,6 +4,7 @@ import {MessageCollector} from './collect.js';
 import {CheckPeer} from './peer.js';
 import {formatRecord, type CheckRecord, type Role} from './record.js';
 import {CameraScanner} from './scanner.js';
+import {copySheet, drawSheet} from './sheet.js';
 import {countCandidates} from './signal.js';
 
 const CODE_INTERVAL_MS = 700;
@@ -13,6 +14,9 @@ const element = <T extends HTMLElement>(id: string): T => document.getElementByI
 const status = element('status');
 const code = element('code');
 const codeCount = element('code-count');
+const share = element('share');
+const showSheet = element<HTMLInputElement>('show-sheet');
+const copyCodeResult = element('copy-code-result');
 const facing = element<HTMLSelectElement>('facing');
 const output = element<HTMLTextAreaElement>('record');
 const network = element<HTMLInputElement>('network');
@@ -21,6 +25,9 @@ const scanner = new CameraScanner(element<HTMLVideoElement>('camera'));
 
 let record: CheckRecord | undefined;
 let peer: CheckPeer | undefined;
+/** All codes this device is showing, as one image. */
+let sheet: HTMLCanvasElement | undefined;
+let drawCode: (() => void) | undefined;
 let codeTimer: ReturnType<typeof setInterval> | undefined;
 let connectTimer: ReturnType<typeof setTimeout> | undefined;
 let startedAt = 0;
@@ -36,15 +43,22 @@ function render(): void {
   if (record) output.value = formatRecord(record, network.value, note.value);
 }
 
+function clearCodes(): void {
+  clearInterval(codeTimer);
+  sheet = undefined;
+  drawCode = undefined;
+  share.hidden = true;
+  code.replaceChildren();
+  codeCount.textContent = '';
+}
+
 function stop(): void {
   attempt += 1;
-  clearInterval(codeTimer);
   clearTimeout(connectTimer);
   scanner.close();
   peer?.close();
   peer = undefined;
-  code.replaceChildren();
-  codeCount.textContent = '';
+  clearCodes();
 }
 
 function finish(result: CheckRecord['result'], message: string, error?: string): void {
@@ -93,11 +107,25 @@ async function showCodes(
   record.times.codeShown = elapsed();
   let index = 0;
   const draw = (): void => {
+    if (sheet && showSheet.checked) {
+      if (sheet.parentNode !== code) code.replaceChildren(sheet);
+      codeCount.textContent = `全 ${codes.svgs.length} 枚`;
+      return;
+    }
     const svg = new DOMParser().parseFromString(codes.svgs[index] ?? '', 'image/svg+xml');
     code.replaceChildren(document.importNode(svg.documentElement, true));
     codeCount.textContent = `${index + 1} / ${codes.svgs.length} 枚目`;
     index = (index + 1) % codes.svgs.length;
   };
+  if (kind === 'offer') {
+    sheet = drawSheet(codes.symbols);
+    showSheet.checked = false;
+    copyCodeResult.textContent = '';
+    // One code is already a whole image.
+    element('sheet-option').hidden = codes.svgs.length < 2;
+    share.hidden = false;
+  }
+  drawCode = draw;
   draw();
   if (codes.svgs.length > 1) codeTimer = setInterval(draw, CODE_INTERVAL_MS);
   render();
@@ -142,12 +170,10 @@ function createPeer(role: Role, current: number): CheckPeer {
     onOpen: () => {
       if (current !== attempt || !record) return;
       clearTimeout(connectTimer);
-      clearInterval(codeTimer);
+      clearCodes();
       record.result = 'connected';
       record.times.connected = elapsed();
       scanner.close();
-      code.replaceChildren();
-      codeCount.textContent = '';
       say('つながりました。送受信を確かめています。');
       void peer?.selectedPair().then((pair) => {
         if (pair && record) record.selectedPair = pair;
@@ -237,6 +263,16 @@ facing.addEventListener('change', () => {
   if (!record || !scanner.isOpen) return;
   // Restarting only the camera would lose the running scan, so the attempt starts again.
   void start(record.role);
+});
+showSheet.addEventListener('change', () => drawCode?.());
+element('copy-code').addEventListener('click', async () => {
+  if (!sheet) return;
+  try {
+    await copySheet(sheet);
+    copyCodeResult.textContent = 'コピーしました。';
+  } catch {
+    copyCodeResult.textContent = 'コピーできませんでした。撮影して渡してください。';
+  }
 });
 network.addEventListener('input', render);
 note.addEventListener('input', render);

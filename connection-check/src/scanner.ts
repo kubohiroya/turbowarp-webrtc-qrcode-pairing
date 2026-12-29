@@ -38,7 +38,7 @@ export class CameraScanner {
     while (generation === this.generation && this.stream) {
       const image = this.grab();
       if (image) {
-        const results = await readBarcodes(image, {formats: ['QRCode'], maxNumberOfSymbols: 4});
+        const results = await readBarcodes(image, {formats: ['QRCode'], maxNumberOfSymbols: 16});
         for (const result of results) {
           if (generation !== this.generation) return;
           if (result.isValid && (await onRead(result))) return;
