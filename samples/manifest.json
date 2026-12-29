@@ -9,9 +9,9 @@
         "id": "kubohiroyawebrtc",
         "unsandboxed": true,
         "bundle": "samples/dependencies/turbowarp-webrtc.js",
-        "sha256": "cdac662d7d113fc6f68bded215494a3e6d86ae39c7ece0e3a242fcab54ef3424",
+        "sha256": "0ae024d4151a8d73f41536fb1380ada4b9f56e13cb57384837416abe3e918b50",
         "repository": "https://github.com/kubohiroya/turbowarp-webrtc",
-        "revision": "npm:@kubohiroya/turbowarp-webrtc@0.9.2",
+        "revision": "npm:@kubohiroya/turbowarp-webrtc@0.9.3",
         "license": "MPL-2.0"
       },
       {
