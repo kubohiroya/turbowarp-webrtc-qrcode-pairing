@@ -1,0 +1,252 @@
+import {createPairingCodes} from '../../src/qr/courier.js';
+import type {PairingMessage, QrMessageKind} from '../../src/qr/message.js';
+import {MessageCollector} from './collect.js';
+import {CheckPeer} from './peer.js';
+import {formatRecord, type CheckRecord, type Role} from './record.js';
+import {CameraScanner} from './scanner.js';
+import {countCandidates} from './signal.js';
+
+const CODE_INTERVAL_MS = 700;
+const CONNECT_TIMEOUT_MS = 30_000;
+
+const element = <T extends HTMLElement>(id: string): T => document.getElementById(id) as T;
+const status = element('status');
+const code = element('code');
+const codeCount = element('code-count');
+const facing = element<HTMLSelectElement>('facing');
+const output = element<HTMLTextAreaElement>('record');
+const network = element<HTMLInputElement>('network');
+const note = element<HTMLTextAreaElement>('note');
+const scanner = new CameraScanner(element<HTMLVideoElement>('camera'));
+
+let record: CheckRecord | undefined;
+let peer: CheckPeer | undefined;
+let codeTimer: ReturnType<typeof setInterval> | undefined;
+let connectTimer: ReturnType<typeof setTimeout> | undefined;
+let startedAt = 0;
+/** Changes when an attempt starts or ends, so that late callbacks of an old one do nothing. */
+let attempt = 0;
+
+const elapsed = (): number => (performance.now() - startedAt) / 1000;
+const say = (text: string): void => {
+  status.textContent = text;
+};
+
+function render(): void {
+  if (record) output.value = formatRecord(record, network.value, note.value);
+}
+
+function stop(): void {
+  attempt += 1;
+  clearInterval(codeTimer);
+  clearTimeout(connectTimer);
+  scanner.close();
+  peer?.close();
+  peer = undefined;
+  code.replaceChildren();
+  codeCount.textContent = '';
+}
+
+function finish(result: CheckRecord['result'], message: string, error?: string): void {
+  if (!record) return;
+  record.result = result;
+  if (error) record.error = error;
+  stop();
+  document.body.dataset['step'] = 'done';
+  say(message);
+  render();
+}
+
+function fail(error: unknown): void {
+  const reason =
+    error instanceof DOMException ? `${error.name}: ${error.message}` : error instanceof Error ? error.message : String(error);
+  finish('failed', `できませんでした: ${reason}`, reason);
+}
+
+async function openCamera(): Promise<void> {
+  if (!record || scanner.isOpen) return;
+  say('カメラの使用を許可してください。');
+  try {
+    record.camera = `許可・${await scanner.open(facing.value)}`;
+  } catch (error) {
+    record.camera = `使えない（${error instanceof DOMException ? error.name : '不明'}）`;
+    throw error;
+  }
+}
+
+async function showCodes(
+  payload: string,
+  kind: QrMessageKind,
+  reply?: PairingMessage
+): Promise<string> {
+  if (!record || !peer) return '';
+  const codes = await createPairingCodes(payload, {
+    kind,
+    senderPeerId: kind === 'offer' ? 'show' : 'read',
+    targetPeerId: kind === 'offer' ? 'read' : 'show',
+    maxVersion: record.maxVersion,
+    ...(reply ? {replyTo: reply.header.messageId, sessionId: reply.header.sessionId} : {})
+  });
+  record.ownCodes = codes.svgs.length;
+  record.gatheringCompleted = peer.gatheringCompleted;
+  record.candidates = countCandidates(peer.localSdp);
+  record.times.codeShown = elapsed();
+  let index = 0;
+  const draw = (): void => {
+    const svg = new DOMParser().parseFromString(codes.svgs[index] ?? '', 'image/svg+xml');
+    code.replaceChildren(document.importNode(svg.documentElement, true));
+    codeCount.textContent = `${index + 1} / ${codes.svgs.length} 枚目`;
+    index = (index + 1) % codes.svgs.length;
+  };
+  draw();
+  if (codes.svgs.length > 1) codeTimer = setInterval(draw, CODE_INTERVAL_MS);
+  render();
+  return codes.messageId;
+}
+
+async function readMessage(kind: QrMessageKind, replyTo = ''): Promise<PairingMessage | undefined> {
+  const collector = new MessageCollector(kind, replyTo);
+  let message: PairingMessage | undefined;
+  await scanner.scan(async (read) => {
+    message = await collector.add(read);
+    const {received, required} = collector.progress;
+    if (required) say(`相手の QR を読んでいます（${received} / ${required} 枚）`);
+    if (message && record) {
+      record.readCodes = required;
+      record.times.codeRead = elapsed();
+      render();
+    }
+    return message !== undefined;
+  });
+  return message;
+}
+
+function createPeer(role: Role, current: number): CheckPeer {
+  let measured = false;
+  const measure = async (): Promise<void> => {
+    if (measured || !record || !peer) return;
+    measured = true;
+    record.sent = await peer.measure();
+    complete();
+  };
+  const complete = (): void => {
+    if (current !== attempt || !record?.sent || !record.peerSent) return;
+    record.times.finished = elapsed();
+    // Leave time for the last message to reach the other device before closing.
+    say('送受信を確認しました。');
+    setTimeout(() => {
+      if (current === attempt) finish('connected', '接続と、双方向の送受信に成功しました。');
+    }, 1000);
+  };
+  return new CheckPeer(record?.ice ?? 'lan', {
+    onOpen: () => {
+      if (current !== attempt || !record) return;
+      clearTimeout(connectTimer);
+      clearInterval(codeTimer);
+      record.result = 'connected';
+      record.times.connected = elapsed();
+      scanner.close();
+      code.replaceChildren();
+      codeCount.textContent = '';
+      say('つながりました。送受信を確かめています。');
+      void peer?.selectedPair().then((pair) => {
+        if (pair && record) record.selectedPair = pair;
+        render();
+      });
+      // One side at a time, so that the two measurements do not slow each other.
+      if (role === 'show') void measure().catch(fail);
+    },
+    onHello: (userAgent) => {
+      if (record) record.peerUserAgent = userAgent;
+      render();
+    },
+    onPeerResult: (speed) => {
+      if (current !== attempt || !record) return;
+      record.peerSent = speed;
+      if (role === 'read') void measure().catch(fail);
+      complete();
+    },
+    onState: (state) => {
+      if (current !== attempt || !record) return;
+      if (state === 'failed') fail(new Error('端末同士の通信がつながりませんでした（ICE failed）。'));
+      else if ((state === 'disconnected' || state === 'closed') && record.times.connected !== undefined && !record.times.finished) {
+        fail(new Error('送受信の確認中に接続が切れました。'));
+      }
+    }
+  });
+}
+
+function waitForConnection(): void {
+  connectTimer = setTimeout(
+    () => fail(new Error(`${CONNECT_TIMEOUT_MS / 1000} 秒待ってもつながりませんでした。`)),
+    CONNECT_TIMEOUT_MS
+  );
+}
+
+async function start(role: Role): Promise<void> {
+  stop();
+  const current = attempt;
+  startedAt = performance.now();
+  record = {
+    startedAt: new Date(),
+    role,
+    ice: element<HTMLSelectElement>('ice').value === 'stun' ? 'stun' : 'lan',
+    maxVersion: Number(element<HTMLSelectElement>('max-version').value),
+    // The reading side always has the camera on before it makes its own code.
+    cameraBeforeCode: role === 'read' || element<HTMLInputElement>('camera-first').checked,
+    userAgent: navigator.userAgent,
+    camera: '未使用',
+    times: {},
+    result: 'incomplete'
+  };
+  document.body.dataset['step'] = 'running';
+  render();
+  try {
+    if (record.cameraBeforeCode) await openCamera();
+    if (current !== attempt) return;
+    peer = createPeer(role, current);
+    if (role === 'show') {
+      say('接続情報を作っています。');
+      const offerId = await showCodes(await peer.createOffer(), 'offer');
+      if (current !== attempt) return;
+      await openCamera();
+      say('この QR を相手に見せてください。相手に QR が出たら、カメラに写してください。');
+      const answer = await readMessage('answer', offerId);
+      if (current !== attempt || !answer) return;
+      say('読み取りました。つないでいます。');
+      waitForConnection();
+      await peer.acceptAnswer(answer.payload);
+    } else {
+      say('相手の QR をカメラに写してください。');
+      const offer = await readMessage('offer');
+      if (current !== attempt || !offer) return;
+      say('読み取りました。返事の QR を作っています。');
+      await showCodes(await peer.acceptOffer(offer.payload), 'answer', offer);
+      if (current !== attempt) return;
+      say('この QR を相手のカメラに見せてください。');
+    }
+  } catch (error) {
+    if (current === attempt) fail(error);
+  }
+}
+
+element('show').addEventListener('click', () => void start('show'));
+element('read').addEventListener('click', () => void start('read'));
+element('stop').addEventListener('click', () => finish('incomplete', 'やめました。', '利用者が中止'));
+facing.addEventListener('change', () => {
+  if (!record || !scanner.isOpen) return;
+  // Restarting only the camera would lose the running scan, so the attempt starts again.
+  void start(record.role);
+});
+network.addEventListener('input', render);
+note.addEventListener('input', render);
+element('copy').addEventListener('click', async () => {
+  try {
+    await navigator.clipboard.writeText(output.value);
+    say('記録をコピーしました。');
+  } catch {
+    output.focus();
+    output.select();
+    say('コピーできませんでした。選択した文字を手でコピーしてください。');
+  }
+});

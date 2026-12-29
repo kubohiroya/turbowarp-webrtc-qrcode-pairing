@@ -1,0 +1,90 @@
+<!doctype html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <meta name="robots" content="noindex">
+  <title>2台の端末の接続確認</title>
+  <style>
+    :root { font-family: system-ui, sans-serif; line-height: 1.6; }
+    body { margin: 0 auto; max-width: 60rem; padding: 1rem; }
+    h1 { font-size: 1.4rem; margin: 0 0 .5rem; }
+    button, select, input, textarea { font: inherit; }
+    button { min-height: 3rem; padding: .5rem 1.25rem; }
+    select { max-width: 100%; }
+    label { display: block; margin: .5rem 0; }
+    textarea, input[type="text"] { box-sizing: border-box; width: 100%; }
+    #status { font-size: 1.15rem; font-weight: 600; min-height: 1.6em; }
+    #stage { display: grid; gap: 1rem; grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr)); }
+    #code { aspect-ratio: 1; background: #fff; max-height: 80vh; }
+    #code svg { display: block; height: 100%; width: 100%; }
+    #code-count { margin: .25rem 0; text-align: center; }
+    video { background: #000; max-height: 80vh; width: 100%; }
+    body[data-step="running"] #setup, body:not([data-step="running"]) #running { display: none; }
+    body[data-step="setup"] #result { display: none; }
+  </style>
+</head>
+<body data-step="setup">
+  <h1>2台の端末の接続確認</h1>
+  <p>同じ部屋の2台で、QR の読み取りから双方向の送受信までを試し、結果を記録します。両方の端末でこのページを開いてください。</p>
+  <p id="status" role="status" aria-live="polite"></p>
+
+  <section id="setup">
+    <p>
+      <button type="button" id="show">先に見せる（1台目）</button>
+      <button type="button" id="read">先に読む（2台目）</button>
+    </p>
+    <details>
+      <summary>条件を変える</summary>
+      <label>QR の細かさ
+        <select id="max-version">
+          <option value="10">粗い（version 10 まで・枚数は多い）</option>
+          <option value="15" selected>標準（version 15 まで）</option>
+          <option value="20">細かい（version 20 まで）</option>
+          <option value="40">できるだけ1枚にまとめる</option>
+        </select>
+      </label>
+      <label><input type="checkbox" id="camera-first" checked> 1台目で、QR を作る前にカメラを許可する</label>
+      <label>つなぎ方（2台とも同じにする）
+        <select id="ice">
+          <option value="lan" selected>同じネットワークの中だけ</option>
+          <option value="stun">STUN も使う（Google の公開サーバーに問い合わせる）</option>
+        </select>
+      </label>
+    </details>
+  </section>
+
+  <section id="running">
+    <div id="stage">
+      <div><div id="code"></div><p id="code-count"></p></div>
+      <div>
+        <video id="camera" playsinline muted></video>
+        <label>カメラ
+          <select id="facing">
+            <option value="user" selected>画面側</option>
+            <option value="environment">背面（変えると最初からやり直し）</option>
+          </select>
+        </label>
+      </div>
+    </div>
+    <p><button type="button" id="stop">やめる</button></p>
+  </section>
+
+  <section id="result">
+    <h2>記録</h2>
+    <label>ネットワーク（例: 学校の Wi-Fi、スマートフォンのテザリング）
+      <input type="text" id="network" autocomplete="off">
+    </label>
+    <label>備考（端末の機種、読み取りにくさなど）
+      <textarea id="note" rows="2"></textarea>
+    </label>
+    <label>結果
+      <textarea id="record" rows="12" readonly></textarea>
+    </label>
+    <p><button type="button" id="copy">記録をコピー</button></p>
+    <p>記録に IP アドレスと接続情報は含みません。自動で送信もしません。</p>
+  </section>
+  <script type="module" src="./src/main.ts"></script>
+</body>
+</html>

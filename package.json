@@ -50,18 +50,19 @@
     "typecheck": "tsc --noEmit",
     "build": "vite build && node scripts/build-samples.mjs --variant",
     "build:flagged": "node scripts/build-flagged.ts",
-    "lint": "eslint src tests scripts vite.config.ts",
+    "lint": "eslint src tests scripts connection-check vite.config.ts vite.connection-check.config.ts",
     "test": "vitest run",
     "docs": "node scripts/generate-readme.ts",
     "docs:check": "node scripts/check-readme.ts",
     "template:readme": "node scripts/apply-readme-template.ts",
     "repo:check": "node scripts/check-repo.ts",
     "pack:check": "npm pack --dry-run --ignore-scripts",
-    "check": "pnpm run typecheck && pnpm run lint && pnpm run test && pnpm run docs:check && pnpm run check:dist && pnpm run repo:check && pnpm run pack:check && pnpm run samples:check",
+    "check": "pnpm run typecheck && pnpm run lint && pnpm run test && pnpm run docs:check && pnpm run check:dist && pnpm run repo:check && pnpm run pack:check && pnpm run samples:check && pnpm run pages:build",
     "check:dist": "pnpm run build && node scripts/check-dist.ts",
     "samples:build": "node scripts/build-samples.mjs",
     "samples:check": "node scripts/build-samples.mjs --check && node --test scripts/verify-samples.mjs",
-    "pages:build": "node scripts/prepare-pages.mjs"
+    "connection-check:build": "vite build --config vite.connection-check.config.ts",
+    "pages:build": "node scripts/prepare-pages.mjs && pnpm run connection-check:build"
   },
   "devDependencies": {
     "@eslint/js": "^9.39.5",
