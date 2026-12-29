@@ -1,3 +1,4 @@
+import type {StructuredAppendRead} from '@kubohiroya/qrcode-structured-append';
 import {PairingAssembler} from '../../src/qr/courier.js';
 import type {PairingMessage, QrMessageKind} from '../../src/qr/message.js';
 
@@ -36,7 +37,7 @@ export class MessageCollector {
       parity: single ? xor(read.bytes) : Number(read.sequenceId)
     };
     try {
-      if (this.assembler.add(part).result === 'foreign') {
+      if (!this.belongs(part)) {
         // The sequence being collected may be the stale one, so follow the new one.
         this.assembler.clear();
         this.assembler.add(part);
@@ -51,6 +52,15 @@ export class MessageCollector {
     } catch {
       this.assembler.clear();
       return undefined;
+    }
+  }
+
+  /** Two sequences sometimes share a parity; then the same position holds different bytes. */
+  private belongs(part: StructuredAppendRead): boolean {
+    try {
+      return this.assembler.add(part).result !== 'foreign';
+    } catch {
+      return false;
     }
   }
 }

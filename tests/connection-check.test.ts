@@ -43,6 +43,18 @@ describe('connection check: collecting codes', () => {
     expect(message?.payload).toBe('D'.repeat(1251));
   });
 
+  it('leaves a stale sequence that shares its parity', async () => {
+    const current = reads(await offer('D'.repeat(1250)));
+    // One parity in 256 is the same by chance, so give the stale code the current one.
+    const stale = {
+      ...reads(await offer('C'.repeat(1250)))[0]!,
+      sequenceSize: current[0]!.sequenceSize,
+      sequenceId: current[0]!.sequenceId
+    };
+    const message = await collect(new MessageCollector('offer'), [stale, ...current]);
+    expect(message?.payload).toBe('D'.repeat(1250));
+  });
+
   it('accepts only the answer to its own offer', async () => {
     const answer = async (replyTo: string): Promise<CodeRead[]> =>
       reads(
