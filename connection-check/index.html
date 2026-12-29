@@ -14,11 +14,12 @@
     button { min-height: 3rem; padding: .5rem 1.25rem; }
     select { max-width: 100%; }
     label { display: block; margin: .5rem 0; }
+    [hidden] { display: none !important; }
     textarea, input[type="text"] { box-sizing: border-box; width: 100%; }
     #status { font-size: 1.15rem; font-weight: 600; min-height: 1.6em; }
     #stage { display: grid; gap: 1rem; grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr)); }
     #code { aspect-ratio: 1; background: #fff; max-height: 80vh; }
-    #code svg { display: block; height: 100%; width: 100%; }
+    #code svg, #code canvas { display: block; height: 100%; object-fit: contain; width: 100%; }
     #code-count { margin: .25rem 0; text-align: center; }
     video { background: #000; max-height: 80vh; width: 100%; }
     body[data-step="running"] #setup, body:not([data-step="running"]) #running { display: none; }
@@ -57,7 +58,19 @@
 
   <section id="running">
     <div id="stage">
-      <div><div id="code"></div><p id="code-count"></p></div>
+      <div>
+        <div id="code"></div>
+        <p id="code-count"></p>
+        <div id="share" hidden>
+          <p>
+            <button type="button" id="copy-code">QRコードをクリップボードにコピー</button>
+            <span id="copy-code-result" role="status" aria-live="polite"></span>
+          </p>
+          <p>このQRコードをあなたのスマートフォンのカメラで撮影をし、撮った写真を、もう1台のパソコンのカメラに見せることもできます</p>
+          <label id="sheet-option"><input type="checkbox" id="show-sheet"> 撮影用に、すべてのQRコードを並べて表示する</label>
+          <p>QRコードには接続情報が入っています。相手の端末以外には渡さないでください。</p>
+        </div>
+      </div>
       <div>
         <video id="camera" playsinline muted></video>
         <label>カメラ
