@@ -331,4 +331,4 @@ element('copy').addEventListener('click', async () => {
 });
 
 element('scene').innerHTML = faceScene();
-setStep('ready', '向かい合わせでつなぐ', '2台の両方でこのページを開き、それぞれ「はじめる」を押してから、画面どうしを50cmほど離して向かい合わせます。');
+setStep('ready', '向かい合わせでつなぐ', '2台の両方でこのページを開き、それぞれ「はじめる」を押してから、キーボードが内側になるように向かい合わせます。画面は倒さず、まっすぐ立ててください。');
