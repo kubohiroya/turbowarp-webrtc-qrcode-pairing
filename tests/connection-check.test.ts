@@ -1,9 +1,10 @@
-import {describe, expect, it} from 'vitest';
+import {describe, expect, it, vi} from 'vitest';
 import {createStructuredAppend} from '@kubohiroya/qrcode-structured-append';
 import {MessageCollector, type CodeRead} from '../connection-check/src/collect.js';
 import {vibrate} from '../connection-check/src/feedback.js';
 import {parseReaderLink, readerLink} from '../connection-check/src/link.js';
 import {formatRecord, median, type CheckRecord} from '../connection-check/src/record.js';
+import {Chime, CONNECTED, readingNotes} from '../connection-check/src/chime.js';
 import {nextCamera, type OpenedCamera} from '../connection-check/src/scanner.js';
 import {countCandidates, decodeSignal, encodeSignal} from '../connection-check/src/signal.js';
 import {createPairingCodes, type PairingCodes} from '../src/qr/courier.js';
@@ -214,5 +215,43 @@ describe('progress of reading', () => {
     expect(collector.progress.received).toBe(1);
     expect(collector.progress.missing).not.toContain(1);
     expect(collector.progress.missing).toContain(0);
+  });
+});
+
+describe('chime', () => {
+  const chord = [523.25, 659.26, 783.99, 1046.5];
+  const heard = (codes: number): number[][] =>
+    Array.from({length: codes}, (_, index) => readingNotes(index + 1, index + 1 === codes).map(({pitch}) => pitch));
+
+  it('goes up with every code and gathers the steps into a chord with the last', () => {
+    const [first, second, third, fourth] = chord;
+    const three = [first, second, third];
+    expect(heard(4)).toEqual([[first], [second], [third], three]);
+    expect(heard(5)).toEqual([[first], [second], [third], [fourth], chord]);
+    expect(heard(3)).toEqual([[first], [second], three]);
+    expect(heard(1)).toEqual([three]);
+  });
+
+  it('keeps going up for more codes than the chord has voices, and never runs out', () => {
+    const steps = heard(20).slice(0, -1).map(([pitch]) => pitch ?? 0);
+    expect(steps.slice(0, 7)).toEqual([...new Set(steps)].sort((a, b) => a - b));
+    expect(heard(20).at(-1)).toEqual(chord);
+  });
+
+  it('rings the whole chord at once on both devices when connected', () => {
+    expect(CONNECTED.map(({pitch, at}) => [pitch, at])).toEqual(chord.map((pitch) => [pitch, 0]));
+  });
+
+  it('gives up without an error when the browser keeps the page silent', async () => {
+    class SilentContext {
+      public state = 'suspended';
+      public resume = (): Promise<void> => new Promise(() => undefined);
+    }
+    vi.stubGlobal('AudioContext', SilentContext);
+    const ready = vi.fn();
+    expect(await new Chime(ready).play(CONNECTED, 20)).toBe('音の許可がない');
+    expect(ready).toHaveBeenLastCalledWith(false);
+    vi.unstubAllGlobals();
+    expect(await new Chime(ready).play(CONNECTED, 20)).toBe('使えない');
   });
 });

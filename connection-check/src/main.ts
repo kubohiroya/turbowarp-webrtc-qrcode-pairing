@@ -1,3 +1,4 @@
+import {Chime, CONNECTED, LEAD_MS, readingNotes} from './chime.js';
 import {createStructuredAppend} from '@kubohiroya/qrcode-structured-append';
 import {createPairingCodes} from '../../src/qr/courier.js';
 import type {PairingMessage, QrMessageKind} from '../../src/qr/message.js';
@@ -46,6 +47,9 @@ const network = element<HTMLInputElement>('network');
 const note = element<HTMLTextAreaElement>('note');
 const camera = element<HTMLVideoElement>('camera');
 const scanner = new CameraScanner(camera);
+const chime = new Chime((ready) => {
+  element('sound').classList.toggle('ready', ready);
+});
 
 let record: CheckRecord | undefined;
 let peer: CheckPeer | undefined;
@@ -137,6 +141,7 @@ function defaultCamera(): CameraChoice {
 async function useCamera(choice: CameraChoice): Promise<OpenedCamera> {
   const next = await scanner.open(choice);
   opened = next;
+  chime.unlock();
   camera.classList.toggle('mirror', next.facingMode !== 'environment');
   const devices = await cameraIds();
   turn.hidden = !nextCamera(next, devices);
@@ -262,6 +267,7 @@ async function readMessage(kind: QrMessageKind, replyTo = ''): Promise<PairingMe
       showBanner('読み取り完了');
       say(`${required}枚すべて読み取りました。`);
       signal(true);
+      void chime.play(readingNotes(required, true));
       if (record) {
         record.readCodes = required;
         record.times.codeRead = elapsed();
@@ -270,7 +276,10 @@ async function readMessage(kind: QrMessageKind, replyTo = ''): Promise<PairingMe
     } else if (received !== seen) {
       drawProgress(progress, required, missing);
       if (received) say(`${required}枚中${received}枚 読み取り成功`);
-      if (received > seen) signal(false);
+      if (received > seen) {
+        signal(false);
+        void chime.play(readingNotes(received, false));
+      }
     }
     seen = received;
     return message !== undefined;
@@ -284,6 +293,14 @@ function showConnected(screen: 6 | 7): void {
   say('つながりました。送受信を確かめています。');
 }
 
+function playChime(inMs: number): void {
+  const ringing = record;
+  void chime.play(CONNECTED, inMs).then((result) => {
+    if (ringing) ringing.chime = result;
+    render();
+  });
+}
+
 function createPeer(role: Role, current: number): CheckPeer {
   let measured = false;
   const measure = async (): Promise<void> => {
@@ -295,6 +312,11 @@ function createPeer(role: Role, current: number): CheckPeer {
   const complete = (): void => {
     if (current !== attempt || !record?.sent || !record.peerSent) return;
     record.times.finished = elapsed();
+    // One device gives the word, so that both ring at the same moment.
+    if (role === 'show') {
+      peer?.announceChime(LEAD_MS);
+      playChime(LEAD_MS);
+    }
     // Leave time for the last message to reach the other device before closing.
     say('送受信を確認しました。');
     setTimeout(() => {
@@ -330,6 +352,9 @@ function createPeer(role: Role, current: number): CheckPeer {
       record.peerSent = speed;
       if (role === 'read') void measure().catch(fail);
       complete();
+    },
+    onChime: (inMs) => {
+      if (current === attempt) playChime(inMs);
     },
     onState: (state) => {
       if (current !== attempt || !record) return;
@@ -472,6 +497,7 @@ async function screen4(): Promise<void> {
   }
 }
 
+for (const touch of ['pointerup', 'keydown']) addEventListener(touch, () => chime.unlock(), {capture: true});
 element('next').addEventListener('click', () => void screen3());
 element('read').addEventListener('click', () => void screen2());
 toCamera.addEventListener('click', () => void screen4());
