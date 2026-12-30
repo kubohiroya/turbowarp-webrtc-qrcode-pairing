@@ -1,6 +1,8 @@
+import {createStructuredAppend} from '@kubohiroya/qrcode-structured-append';
 import {createPairingCodes} from '../../src/qr/courier.js';
 import type {PairingMessage, QrMessageKind} from '../../src/qr/message.js';
 import {MessageCollector} from './collect.js';
+import {parseReaderLink, readerLink} from './link.js';
 import {CheckPeer} from './peer.js';
 import {formatRecord, type CheckRecord, type Role} from './record.js';
 import {CameraScanner} from './scanner.js';
@@ -36,6 +38,7 @@ let startedAt = 0;
 /** Changes when an attempt starts or ends, so that late callbacks of an old one do nothing. */
 let attempt = 0;
 let attemptsMade = 0;
+const link = parseReaderLink(location.href);
 /** The camera the user picked, which every later attempt keeps. */
 let chosenFacing: string | undefined;
 
@@ -45,7 +48,7 @@ const say = (text: string): void => {
 };
 
 /** What the screen gives the most room to. */
-function setView(view: 'camera' | 'code' | 'none'): void {
+function setView(view: 'page' | 'camera' | 'code' | 'none'): void {
   document.body.dataset['view'] = view;
   swap.textContent = view === 'camera' ? '自分の QR を見せる' : '相手の QR を読む';
 }
@@ -137,6 +140,25 @@ async function openCamera(): Promise<void> {
   }
 }
 
+function drawSvg(source: string): void {
+  const svg = new DOMParser().parseFromString(source, 'image/svg+xml');
+  code.replaceChildren(document.importNode(svg.documentElement, true));
+}
+
+/** Lets the second device open this page with its ordinary camera app, until the user moves on. */
+async function showPageLink(ice: CheckRecord['ice']): Promise<void> {
+  const address = readerLink(location.href, ice);
+  // One code without a Structured Append header, which every camera app can read.
+  const [symbol, ...rest] = createStructuredAppend(address, {level: 'M', maxVersion: 40});
+  if (!symbol || rest.length) throw new Error('ページを開く QR を作れませんでした。');
+  drawSvg(symbol.toSvg());
+  codeCount.textContent = address;
+  say('2台目のカメラアプリでこの QR を読み、ページを開いてください。');
+  await new Promise<void>((resolve) => {
+    element('next').onclick = () => resolve();
+  });
+}
+
 async function showCodes(
   payload: string,
   kind: QrMessageKind,
@@ -161,8 +183,7 @@ async function showCodes(
       codeCount.textContent = `全 ${codes.svgs.length} 枚`;
       return;
     }
-    const svg = new DOMParser().parseFromString(codes.svgs[index] ?? '', 'image/svg+xml');
-    code.replaceChildren(document.importNode(svg.documentElement, true));
+    drawSvg(codes.svgs[index] ?? '');
     codeCount.textContent = `${index + 1} / ${codes.svgs.length} 枚目`;
     index = (index + 1) % codes.svgs.length;
   };
@@ -273,6 +294,7 @@ async function start(role: Role): Promise<void> {
     startedAt: new Date(),
     attempt: attemptsMade,
     secondsSinceOpened: startedAt / 1000,
+    openedByLink: link !== undefined,
     role,
     ice: element<HTMLSelectElement>('ice').value === 'stun' ? 'stun' : 'lan',
     maxVersion: Number(element<HTMLSelectElement>('max-version').value),
@@ -286,10 +308,17 @@ async function start(role: Role): Promise<void> {
   document.body.dataset['step'] = 'running';
   document.body.dataset['role'] = role;
   facing.value = chosenFacing ?? defaultFacing(role);
-  setView(role === 'show' ? 'code' : 'camera');
+  setView(role === 'show' ? 'page' : 'camera');
   window.scrollTo(0, 0);
   render();
   try {
+    if (role === 'show') {
+      await showPageLink(record.ice);
+      if (current !== attempt) return;
+      record.times.pageLinkDone = elapsed();
+      clearCodes();
+      setView('code');
+    }
     if (record.cameraBeforeCode) await openCamera();
     if (current !== attempt) return;
     peer = createPeer(role, current);
@@ -350,3 +379,8 @@ element('copy').addEventListener('click', async () => {
     say('コピーできませんでした。選択した文字を手でコピーしてください。');
   }
 });
+
+if (link) {
+  element<HTMLSelectElement>('ice').value = link.ice;
+  void start('read');
+}

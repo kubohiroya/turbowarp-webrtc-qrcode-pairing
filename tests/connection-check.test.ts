@@ -1,5 +1,7 @@
 import {describe, expect, it} from 'vitest';
+import {createStructuredAppend} from '@kubohiroya/qrcode-structured-append';
 import {MessageCollector, type CodeRead} from '../connection-check/src/collect.js';
+import {parseReaderLink, readerLink} from '../connection-check/src/link.js';
 import {formatRecord, median, type CheckRecord} from '../connection-check/src/record.js';
 import {countCandidates, decodeSignal, encodeSignal} from '../connection-check/src/signal.js';
 import {createPairingCodes, type PairingCodes} from '../src/qr/courier.js';
@@ -95,6 +97,7 @@ describe('connection check: record', () => {
     startedAt: new Date(0),
     attempt: 2,
     secondsSinceOpened: 150.04,
+    openedByLink: false,
     role: 'show',
     ice: 'lan',
     maxVersion: 15,
@@ -121,6 +124,10 @@ describe('connection check: record', () => {
     expect(formatRecord(record, '', '')).toContain('| 1枚目から読み終えるまでの時間 | — |');
   });
 
+  it('tells when the page was opened from the other device', () => {
+    expect(formatRecord({...record, openedByLink: true}, '', '')).toContain('・2 回目（相手の QR から開いた） |');
+  });
+
   it('keeps free text inside its table cell', () => {
     expect(formatRecord(record, 'a|b', '1行目\n2行目')).toContain('| 備考 | 1行目<br>2行目 |');
     expect(formatRecord(record, 'a|b', '')).toContain('| ネットワーク | a\\|b |');
@@ -129,5 +136,31 @@ describe('connection check: record', () => {
   it('takes the median', () => {
     expect(median([3, 1, 2])).toBe(2);
     expect(median([4, 1, 2, 3])).toBe(2.5);
+  });
+});
+
+describe('link for the second device', () => {
+  const page = 'https://example.test/pairing/connection-check/';
+
+  it('opens the same page as the reading side, with the same way of connecting', () => {
+    for (const ice of ['lan', 'stun'] as const) {
+      const address = readerLink(`${page}?old=1#role=show`, ice);
+      expect(address).toBe(`${page}#role=read&ice=${ice}`);
+      expect(parseReaderLink(address)).toEqual({ice});
+    }
+  });
+
+  it('does not start anything for an ordinary address', () => {
+    expect(parseReaderLink(page)).toBeUndefined();
+    expect(parseReaderLink(`${page}#result`)).toBeUndefined();
+  });
+
+  it('is one plain code that is not taken for a pairing message', async () => {
+    const symbols = createStructuredAppend(readerLink(page, 'stun'), {level: 'M', maxVersion: 40});
+    expect(symbols).toHaveLength(1);
+    const collector = new MessageCollector('offer');
+    const bytes = symbols[0]!.bytes;
+    expect(await collector.add({bytes, sequenceIndex: -1, sequenceSize: -1, sequenceId: ''})).toBeUndefined();
+    expect(collector.progress).toEqual({received: 0, required: 0});
   });
 });
