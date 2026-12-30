@@ -13,6 +13,8 @@ type Step = 'ready' | 'aligning' | 'exchanging' | 'done';
 const CONNECT_TIMEOUT_MS = 30_000;
 /** Narrower than this share of the picture, a code is hard to read. */
 const SMALL = 0.12;
+/** The code can be made smaller, for a camera that sees less than the other one, in percent. */
+const SIZE = {least: 30, most: 100, step: 10};
 
 const element = <T extends Element = HTMLElement>(id: string): T => document.getElementById(id) as unknown as T;
 const status = element('status');
@@ -21,6 +23,7 @@ const code = element('code');
 const outline = element<SVGSVGElement>('outline');
 const progress = element('progress');
 const turn = element<HTMLButtonElement>('turn');
+const go = element<HTMLButtonElement>('go');
 const output = element<HTMLTextAreaElement>('record');
 const network = element<HTMLInputElement>('network');
 const note = element<HTMLTextAreaElement>('note');
@@ -40,6 +43,8 @@ let startedAt = 0;
 let attempt = 0;
 let attemptsMade = 0;
 let tooSmall = false;
+/** Kept from one attempt to the next, as the two devices stay the same. */
+let size = SIZE.most;
 
 const elapsed = (): number => (performance.now() - startedAt) / 1000;
 const page = (): string => location.href;
@@ -50,6 +55,15 @@ function setStep(step: Step, title: string, text: string): void {
   status.textContent = text;
   banner.hidden = true;
   window.scrollTo(0, 0);
+}
+
+function resize(change: number): void {
+  size = Math.min(SIZE.most, Math.max(SIZE.least, size + change));
+  code.style.setProperty('--size', String(size / 100));
+  element('percent').textContent = `${size}%`;
+  element<HTMLButtonElement>('smaller').disabled = size === SIZE.least;
+  element<HTMLButtonElement>('larger').disabled = size === SIZE.most;
+  if (record) record.codeSize = size;
 }
 
 function showBanner(text: string, failed = false): void {
@@ -100,8 +114,8 @@ async function openCamera(choice: Parameters<CameraScanner['open']>[0]): Promise
   opened = await scanner.open(choice);
   element('view').classList.toggle('mirror', opened.facingMode !== 'environment');
   turn.hidden = !nextCamera(opened, await cameraIds());
-  const name = {user: '前面カメラ', environment: '背面カメラ'}[opened.facingMode ?? ''] ?? opened.label;
-  turn.textContent = name ? `カメラを切り替える（今：${name}）` : 'カメラを切り替える';
+  const name = {user: '前面', environment: '背面'}[opened.facingMode ?? ''] ?? opened.label;
+  turn.textContent = name ? `カメラを切り替え（今：${name}）` : 'カメラを切り替え';
   if (record) record.camera = `許可・${opened.facingMode ?? '向き不明'} ${opened.size}`;
 }
 
@@ -124,20 +138,25 @@ function drawOutline(seen: SeenCode | undefined): void {
 /** Follows the handshake: what to show, and what the user can do about it. */
 function update(): void {
   if (!handshake || !record) return;
-  const {phase, peer: other, lost} = handshake;
-  element('i-see').classList.toggle('done', other !== '' && !lost);
-  element('they-see').classList.toggle('done', phase !== 'aligning' && !lost);
+  const {phase, lost, sees, isSeen, ready, remainingMs} = handshake;
+  go.disabled = !isSeen || ready;
+  element('i-see').classList.toggle('done', sees);
+  element('they-see').classList.toggle('done', isSeen);
   if (phase === 'aligning' || lost) {
     setStep(
       'aligning',
       lost ? '位置がずれました' : '位置を合わせる',
-      lost
-        ? '相手のQRコードが見えなくなりました。向かい合わせに戻すと、続きから始めます。'
-        : tooSmall
-          ? '相手のQRコードが小さく映っています。2台をもう少し近づけてください。'
-          : other
-            ? 'こちらは相手を読めました。この画面が相手のカメラに映るように、向きを合わせてください。'
-            : '2台を向かい合わせ、相手のQRコードが点線の枠に入るようにしてください。'
+      sees && isSeen
+        ? ready
+          ? '始めます。そのまま動かさないでください。'
+          : `互いに読めています。どちらか1台で「接続を開始」を押してください。押さなくても、あと${Math.ceil(remainingMs / 1000)}秒で始まります。`
+        : lost && !sees
+          ? '相手のQRコードが見えなくなりました。向かい合わせに戻すと、続きから始めます。'
+          : tooSmall && sees
+            ? '相手のQRコードが小さく映っています。2台を近づけるか、相手の画面の「＋」で大きくしてください。'
+            : sees
+              ? 'こちらは相手を読めました。この画面が相手のカメラに映るように、向きを合わせてください。'
+              : '2台を向かい合わせ、相手のQRコードが点線の枠に入るようにしてください。はみ出すときは、相手の画面の「−」で小さくします。'
     );
     return;
   }
@@ -165,6 +184,7 @@ async function start(): Promise<void> {
     userAgent: navigator.userAgent,
     camera: '未使用',
     lost: 0,
+    codeSize: size,
     times: {},
     result: 'incomplete'
   };
@@ -203,6 +223,7 @@ async function start(): Promise<void> {
         setStep('done', '接続', 'つながりました。送受信を確かめています。');
         showBanner('接続できました');
         flash(element('flash'), true);
+        mine.vibration = vibrate(true);
         render();
       },
       onMeasured: () => {
@@ -235,10 +256,8 @@ async function start(): Promise<void> {
     },
     onChange: () => {
       if (current !== attempt || !handshake) return;
-      if (handshake.lost && !wasLost) {
-        mine.lost = (mine.lost ?? 0) + 1;
-        drawOutline(undefined);
-      }
+      if (handshake.lost && !wasLost) mine.lost = (mine.lost ?? 0) + 1;
+      if (!handshake.sees) drawOutline(undefined);
       wasLost = handshake.lost;
       update();
       if (handshake.phase === 'connecting') {
@@ -272,7 +291,14 @@ async function start(): Promise<void> {
     }
   });
   update();
-  ticking = setInterval(() => handshake?.tick(), 50);
+  let seconds = 0;
+  ticking = setInterval(() => {
+    handshake?.tick();
+    const left = Math.ceil((handshake?.isSeen ? handshake.remainingMs : 0) / 1000);
+    if (left === seconds) return;
+    seconds = left;
+    if (left) update();
+  }, 50);
   try {
     await scanner.scan(async (seen) => {
       if (document.body.dataset['step'] === 'aligning') {
@@ -313,6 +339,22 @@ async function turnCamera(): Promise<void> {
 
 element('start').addEventListener('click', () => void start());
 element('stop').addEventListener('click', () => finish('incomplete', 'もう一度試すには、下のボタンを押してください。', '利用者が中止'));
+go.addEventListener('click', () => handshake?.request());
+/** The last move of the focus was made with the keyboard. A browser's own :focus-visible turns true with any key. */
+let tabbed = false;
+addEventListener('pointerdown', () => (tabbed = false), {capture: true});
+for (const type of ['keydown', 'keyup'] as const) {
+  addEventListener(type, (event) => {
+    if (event.code === 'Tab') tabbed = true;
+    if (event.code !== 'Space' || document.body.dataset['step'] !== 'aligning') return;
+    // A button reached with the keyboard keeps its own meaning.
+    if (tabbed && document.activeElement instanceof HTMLButtonElement && document.activeElement !== go) return;
+    event.preventDefault();
+    if (type === 'keydown' && !event.repeat) handshake?.request();
+  });
+}
+element('smaller').addEventListener('click', () => resize(-SIZE.step));
+element('larger').addEventListener('click', () => resize(SIZE.step));
 turn.addEventListener('click', () => void turnCamera());
 network.addEventListener('input', render);
 note.addEventListener('input', render);

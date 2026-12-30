@@ -1,3 +1,9 @@
+/**
+ * How far a device is with the one it names: does not see it now, sees it, asks it to start, has started.
+ */
+export const SIGHT = {none: 0, sees: 1, ready: 2, started: 3} as const;
+export type Sight = (typeof SIGHT)[keyof typeof SIGHT];
+
 /** What a device facing another says about itself between the pairing codes. */
 export interface FaceStatus {
   /** This device, for as long as the attempt lasts. */
@@ -6,6 +12,7 @@ export interface FaceStatus {
   readonly to: string;
   /** The codes of the other device's message it has read, one bit each. */
   readonly got: number;
+  readonly sight: Sight;
 }
 
 const PREFIX = 'TWFACE';
@@ -20,7 +27,7 @@ export function newFaceId(): string {
  * After that it is a short word, which makes a coarser code.
  */
 export function formatStatus(status: FaceStatus, page: string): string {
-  if (status.to) return [PREFIX, status.from, status.to, status.got.toString(16).toUpperCase()].join(':');
+  if (status.to) return [PREFIX, status.from, status.to, status.got.toString(16).toUpperCase(), status.sight].join(':');
   return `${address(page)}#${status.from}`;
 }
 
@@ -31,12 +38,13 @@ function address(page: string): string {
 }
 
 export function parseStatus(text: string, page: string): FaceStatus | undefined {
-  const [prefix, from = '', to = '', got = ''] = text.split(':');
+  const [prefix, from = '', to = '', got = '', sight = ''] = text.split(':');
   if (prefix === PREFIX) {
-    return ID.test(from) && ID.test(to) && /^[0-9A-F]{1,8}$/u.test(got) ? {from, to, got: parseInt(got, 16)} : undefined;
+    if (!ID.test(from) || !ID.test(to) || !/^[0-9A-F]{1,8}$/u.test(got) || !/^[0-3]$/u.test(sight)) return undefined;
+    return {from, to, got: parseInt(got, 16), sight: Number(sight) as Sight};
   }
   const cut = text.lastIndexOf('#');
   if (cut < 0 || text.slice(0, cut) !== address(page)) return undefined;
   const id = text.slice(cut + 1);
-  return ID.test(id) ? {from: id, to: '', got: 0} : undefined;
+  return ID.test(id) ? {from: id, to: '', got: 0, sight: SIGHT.none} : undefined;
 }

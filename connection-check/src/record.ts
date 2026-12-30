@@ -47,6 +47,8 @@ export interface CheckRecord {
   };
   /** How often the devices lost sight of each other after they were aligned. */
   lost?: number;
+  /** How large this device showed its codes when it stopped showing them, in percent of the room for them. */
+  codeSize?: number;
   selectedPair?: string;
   sent?: SpeedResult;
   peerSent?: SpeedResult;
@@ -82,6 +84,7 @@ export function formatRecord(record: CheckRecord, network: string, note: string)
     ['チャイム', record.chime ?? '—'],
     ['QR を作る前にカメラを許可', record.cameraBeforeCode ? 'はい' : 'いいえ'],
     ['QR の version 上限', String(record.maxVersion)],
+    ['QR の大きさ', record.codeSize === undefined ? '—' : `${record.codeSize}%`],
     ['QR の枚数（表示・読取り）', `${record.ownCodes ?? '—'}・${record.readCodes ?? '—'}`],
     ['この端末の接続候補', candidates],
     [
