@@ -1,0 +1,139 @@
+<!doctype html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <meta name="robots" content="noindex">
+  <title>背面カメラ併用モード</title>
+  <style>
+    :root { font-family: system-ui, sans-serif; line-height: 1.5; }
+    body { margin: 0; }
+    main { box-sizing: border-box; display: flex; flex-direction: column; gap: .5rem; margin: 0 auto; max-width: 48rem; min-height: 100vh; min-height: 100svh; padding: .75rem 1rem; }
+    main > * { margin: 0; }
+    h1 { font-size: 1.25rem; line-height: 1.35; }
+    button, select, input, textarea { font: inherit; }
+    button { min-height: 3rem; padding: .5rem 1.25rem; }
+    button.main { background: #1d4ed8; border: 0; border-radius: .5rem; color: #fff; font-weight: 700; }
+    .to { display: inline-block; }
+    select { max-width: 100%; }
+    label { display: block; margin: .5rem 0; }
+    [hidden] { display: none !important; }
+    textarea, input[type="text"] { box-sizing: border-box; width: 100%; }
+    #scene svg { display: block; margin: 0 auto; max-height: 8.5rem; max-width: 100%; }
+    #status { font-size: 1.1rem; font-weight: 600; white-space: pre-line; }
+    #status ol { margin: 0; padding-inline-start: 1.5em; }
+    /* The code or the camera takes whatever room the rest leaves. */
+    #code, #view { flex: 1 1 0; min-height: 13rem; position: relative; }
+    #code > *, #camera { height: 100%; inset: 0; object-fit: contain; position: absolute; width: 100%; }
+    #view { background: #000; }
+    /* The user's own side moves like a mirror, which makes it easier to aim. Reading is not affected. */
+    #camera.mirror { transform: scaleX(-1); }
+    #code-count { font-size: 1.25rem; font-weight: 700; overflow-wrap: anywhere; text-align: center; }
+    /* A coarse code, still easy to read when small, so that the button stays in sight. */
+    [data-screen="1"] #code { min-height: 11rem; }
+    @media (max-width: 30rem) { h1 { font-size: 1.1rem; } #status { font-size: 1rem; } }
+    #banner { background: #15803d; border-radius: .5rem; color: #fff; font-size: 2rem; font-weight: 700; line-height: 1.3; padding: .5rem 1rem; text-align: center; }
+    #banner.failed { background: #b91c1c; }
+    #flash { border: 1.25rem solid #22c55e; inset: 0; opacity: 0; pointer-events: none; position: fixed; z-index: 1; }
+    #progress { gap: .5rem; min-height: 2.25rem; }
+    #progress span { align-items: center; border: 2px solid #15803d; border-radius: .25rem; box-sizing: border-box; display: flex; flex: 1; font-weight: 700; justify-content: center; }
+    #progress span.read { background: #15803d; color: #fff; }
+    #buttons { display: flex; flex-wrap: wrap; gap: .5rem; }
+    #buttons .main { flex: 1 1 100%; }
+    /* The way back and the change of roles keep to the corners of the page. */
+    .corner { min-height: 2.25rem; padding: .125rem .75rem; position: absolute; top: .375rem; }
+    #back { font-size: 1.25rem; left: .5rem; min-width: 3rem; }
+    #read, #swap { right: .5rem; }
+    main { padding-top: 3rem; }
+    [data-screen="6"] main, [data-screen="7"] main { padding-top: .75rem; }
+    #turn { background: rgb(0 0 0 / .6); border: 1px solid #fff; border-radius: 50%; color: #fff; display: grid; height: 2.75rem; min-height: 0; padding: 0; place-items: center; position: absolute; right: .25rem; top: .25rem; width: 2.75rem; }
+    #turn[hidden] { display: none; }
+    #turn svg { fill: none; height: 2.1rem; stroke: currentColor; stroke-linecap: round; stroke-linejoin: round; stroke-width: 1.8; width: 2.1rem; }
+    #address { overflow-wrap: anywhere; user-select: all; }
+    /* Each part names the screens it belongs to. */
+    [data-on] { display: none; }
+    [data-screen="1"] [data-on~="1"], [data-screen="2"] [data-on~="2"], [data-screen="3"] [data-on~="3"],
+    [data-screen="4"] [data-on~="4"], [data-screen="5"] [data-on~="5"], [data-screen="6"] [data-on~="6"],
+    [data-screen="7"] [data-on~="7"] { display: revert; }
+    [data-screen="2"] #progress, [data-screen="4"] #progress { display: flex; }
+  </style>
+</head>
+<body data-screen="1">
+<main>
+  <button type="button" class="corner" id="back" data-on="1 2 3 4 5">←</button>
+  <button type="button" class="corner" id="read" data-on="1 3">役割を交代<span class="to">（画面②を開く）</span></button>
+  <button type="button" class="corner" id="swap" data-on="2">役割を交代<span class="to">（画面③を開く）</span></button>
+  <h1 id="title"></h1>
+  <div id="scene" data-on="1 4"></div>
+  <p id="banner" role="status" aria-live="assertive" hidden></p>
+  <div id="status" role="status" aria-live="polite"></div>
+  <div id="progress" data-on="2 4" aria-hidden="true"></div>
+  <div id="code" data-on="1 3 5"></div>
+  <p id="code-count" data-on="3 5"></p>
+  <div id="view" data-on="2 4">
+    <video id="camera" playsinline muted></video>
+    <button type="button" id="turn" hidden><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M10.5 12.5h2l1.25-1.5h4.5l1.25 1.5h2a1 1 0 0 1 1 1v6a1 1 0 0 1-1 1h-11a1 1 0 0 1-1-1v-6a1 1 0 0 1 1-1z"/><circle cx="16" cy="16.25" r="1.9"/><path d="M3.5 11A13.5 13.5 0 0 1 28 8M28.5 3.5V8H24M28.5 21A13.5 13.5 0 0 1 4 24M3.5 28.5V24H8"/></svg></button>
+  </div>
+  <div id="buttons">
+    <button type="button" class="main" id="next" data-on="1">次へ<span class="to">（画面③を開く）</span></button>
+    <button type="button" class="main" id="to-camera" data-on="3" disabled>カメラを起動<span class="to">（画面④を開く）</span></button>
+    <button type="button" class="main" id="again" data-on="6 7" disabled>最初から<span class="to">（画面①を開く）</span></button>
+  </div>
+
+  <details data-on="1">
+    <summary>相手がQRコードを読めないとき</summary>
+    <p>相手のデバイスで次のページを開き、右上の「役割を交代（画面②を開く）」を押してもらいます。</p>
+    <p id="address"></p>
+  </details>
+  <details data-on="1">
+    <summary>設定</summary>
+    <label>QRコードの細かさ
+      <select id="max-version">
+        <option value="10">粗い（version 10 まで・枚数は多い）</option>
+        <option value="15" selected>標準（version 15 まで）</option>
+        <option value="20">細かい（version 20 まで）</option>
+        <option value="40">できるだけ1枚にまとめる</option>
+      </select>
+    </label>
+    <label>接続の範囲（相手にも伝わります）
+      <select id="ice">
+        <option value="lan" selected>同じネットワークの中だけ</option>
+        <option value="stun">STUN も使う（Google の公開サーバーに問い合わせる）</option>
+      </select>
+    </label>
+    <label><input type="checkbox" id="camera-first" checked> QRコードを作る前にカメラを許可する</label>
+  </details>
+
+  <details id="share" data-on="3">
+    <summary>写真に撮って渡す</summary>
+    <p>QRコードをスマートフォンで撮影し、その写真を相手のカメラに見せることもできます。</p>
+    <label id="sheet-option"><input type="checkbox" id="show-sheet"> 撮影用に、すべてのQRコードを並べて表示する</label>
+    <p>
+      <button type="button" id="copy-code">QRコードをクリップボードにコピー</button>
+      <span id="copy-code-result" role="status" aria-live="polite"></span>
+    </p>
+    <p>QRコードには接続情報が入っています。相手以外には渡さないでください。</p>
+  </details>
+
+  <section id="result" data-on="6 7" hidden>
+    <h2>記録</h2>
+    <label>ネットワーク（例: 学校の Wi-Fi、スマートフォンのテザリング）
+      <input type="text" id="network" autocomplete="off">
+    </label>
+    <label>備考（端末の機種、読み取りにくさなど）
+      <textarea id="note" rows="2"></textarea>
+    </label>
+    <p><button type="button" id="copy">記録をコピー</button> <span id="copy-result" role="status" aria-live="polite"></span></p>
+    <details id="record-box">
+      <summary>記録の内容</summary>
+      <textarea id="record" rows="12" readonly aria-label="記録の内容"></textarea>
+    </details>
+    <p>記録に IP アドレスと接続情報は含みません。自動で送信もしません。</p>
+  <p><a href="../">別のつなぎ方を選ぶ</a></p>
+  </section>
+  <div id="flash" aria-hidden="true"></div>
+</main>
+  <script type="module" src="../src/main.ts"></script>
+</body>
+</html>

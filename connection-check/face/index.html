@@ -21,6 +21,7 @@
     #scene svg { display: block; margin: 0 auto; max-height: 14rem; max-width: 100%; }
     /* The code comes first: the camera of a laptop or tablet is usually above the screen. */
     /* The browser's own notice that the camera is in use can lie over the top of the page. */
+    [data-step="ready"] main { padding-top: 3rem; }
     #facing { flex: 1 1 0; gap: .75rem; margin-top: 32px; min-height: 20rem; }
     #panel, #view { flex: 1 1 0; position: relative; }
     #panel { background: #fff; color: #111; container-type: size; }
@@ -83,14 +84,11 @@
     [data-step="exchanging"] [data-on~="exchanging"], [data-step="done"] [data-on~="done"] { display: revert; }
     [data-step="aligning"] #facing, [data-step="exchanging"] #facing, [data-step="aligning"] #seen { display: flex; }
     [data-step="exchanging"] #progress { display: flex; }
-    .modes { border: 2px solid #1d4ed8; border-radius: .5rem; display: flex; overflow: hidden; }
-    .modes a { align-content: center; color: inherit; flex: 1; font-size: .9rem; line-height: 1.3; min-height: 2.5rem; padding: .125rem .25rem; text-align: center; text-decoration: none; word-break: keep-all; }
-    .modes [aria-current] { background: #1d4ed8; color: #fff; font-weight: 700; }
   </style>
 </head>
 <body data-step="ready">
 <main>
-  <button type="button" id="back" data-on="aligning exchanging" title="はじめの画面に戻る" aria-label="はじめの画面に戻る">←</button>
+  <button type="button" id="back" data-on="ready aligning exchanging">←</button>
   <div id="facing" data-on="aligning exchanging">
     <div id="panel">
       <div id="code"></div>
@@ -102,9 +100,6 @@
     </div>
     <div id="view"><video id="camera" playsinline muted></video><svg id="outline" aria-hidden="true"></svg><button type="button" id="turn" data-on="aligning" hidden><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M10.5 12.5h2l1.25-1.5h4.5l1.25 1.5h2a1 1 0 0 1 1 1v6a1 1 0 0 1-1 1h-11a1 1 0 0 1-1-1v-6a1 1 0 0 1 1-1z"/><circle cx="16" cy="16.25" r="1.9"/><path d="M3.5 11A13.5 13.5 0 0 1 28 8M28.5 3.5V8H24M28.5 21A13.5 13.5 0 0 1 4 24M3.5 28.5V24H8"/></svg></button></div>
   </div>
-  <nav data-on="ready done" aria-label="つなぎ方">
-    <div class="modes"><a href="../">背面カメラ<wbr>併用モード</a><a href="./" aria-current="page">前面カメラ<wbr>向かい合わせモード</a></div>
-  </nav>
   <h1 id="title"></h1>
   <div id="scene" data-on="ready"></div>
   <p id="banner" role="status" aria-live="assertive" hidden></p>
@@ -142,6 +137,7 @@
     </label>
     <p><button type="button" id="copy">記録をコピー</button> <span id="copy-result" role="status" aria-live="polite"></span></p>
     <p>記録に IP アドレスと接続情報は含みません。自動で送信もしません。</p>
+  <p><a href="../">別のつなぎ方を選ぶ</a></p>
   </section>
   <div id="flash" aria-hidden="true"></div>
 </main>

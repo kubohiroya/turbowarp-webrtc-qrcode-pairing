@@ -24,6 +24,7 @@ const code = element('code');
 const outline = element<SVGSVGElement>('outline');
 const progress = element('progress');
 const turn = element<HTMLButtonElement>('turn');
+const back = element<HTMLButtonElement>('back');
 const go = element<HTMLButtonElement>('go');
 const output = element<HTMLTextAreaElement>('record');
 const network = element<HTMLInputElement>('network');
@@ -54,6 +55,8 @@ const page = (): string => location.href;
 function setStep(step: Step, title: string, text: string): void {
   document.body.dataset['step'] = step;
   element('title').textContent = title;
+  back.title = step === 'ready' ? 'つなぎ方を選ぶ画面に戻る' : 'はじめの画面に戻る';
+  back.setAttribute('aria-label', back.title);
   status.textContent = text;
   banner.hidden = true;
   window.scrollTo(0, 0);
@@ -346,7 +349,10 @@ async function turnCamera(): Promise<void> {
 }
 
 element('start').addEventListener('click', () => void start());
-element('back').addEventListener('click', ready);
+back.addEventListener('click', () => {
+  if (document.body.dataset['step'] === 'ready') location.href = '../';
+  else ready();
+});
 // Another camera, or a phone that was turned round.
 video.addEventListener('resize', () => drawOutline(undefined));
 go.addEventListener('click', () => handshake?.request());

@@ -86,13 +86,15 @@ const say = (text: string | readonly string[]): void => {
 };
 
 /** Where the way back leads. A device that changed its role on screen 2 came to screen 3 from there. */
-const previous = (screen: Screen): Screen => (screen === 4 ? 3 : screen === 5 || (screen === 3 && swapped) ? 2 : 1);
+const previous = (screen: Screen): Screen | undefined =>
+  screen === 1 ? undefined : screen === 4 ? 3 : screen === 5 || (screen === 3 && swapped) ? 2 : 1;
 
 function setScreen(screen: Screen): void {
   document.body.dataset['screen'] = String(screen);
   element('title').textContent = TITLES[screen];
   if (screen === 1 || screen === 4) element('scene').innerHTML = scene(screen === 1 ? 'you' : 'they');
-  const label = `画面${'①②③④⑤⑥⑦'[previous(screen) - 1]}に戻る`;
+  const to = previous(screen);
+  const label = to ? `画面${'①②③④⑤⑥⑦'[to - 1]}に戻る` : 'つなぎ方を選ぶ画面に戻る';
   back.title = label;
   back.setAttribute('aria-label', label);
   banner.hidden = true;
@@ -497,7 +499,8 @@ back.addEventListener('click', () => {
   // Once everything is read, the next screen is about to come.
   if ((screen === 2 || screen === 4) && record?.times.codeRead !== undefined) return;
   const to = previous(screen);
-  if (to === 3) showCodesAgain();
+  if (!to) location.href = '../';
+  else if (to === 3) showCodesAgain();
   else if (to === 2) void screen2();
   else restart();
 });
