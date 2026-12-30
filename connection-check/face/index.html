@@ -34,7 +34,10 @@
     #size output { font-size: .9rem; min-width: 3rem; text-align: center; }
     #view { background: #000; }
     #camera, #outline { height: 100%; inset: 0; object-fit: contain; position: absolute; width: 100%; }
-    #view.mirror { transform: scaleX(-1); }
+    .mirror > :is(#camera, #outline) { transform: scaleX(-1); }
+    #turn { font-size: .8rem; min-height: 2.25rem; padding: .25rem .5rem; position: absolute; right: .25rem; top: .25rem; }
+    /* Beside the browser's notice, in the room left for it. */
+    #stop { min-height: 2.25rem; padding: .25rem 1rem; position: fixed; right: .5rem; top: .125rem; }
     #outline polygon { fill: none; stroke: #22c55e; stroke-linejoin: round; stroke-width: 10; }
     #outline rect { fill: none; stroke: #fff; stroke-dasharray: 24 16; stroke-width: 5; }
     @media (orientation: portrait) { #facing { flex-direction: column; } #panel { flex-grow: 1.4; } }
@@ -56,8 +59,7 @@
     [data-step="exchanging"] #title { font-size: 1rem; }
     [data-step="exchanging"] #status { display: none; }
     [data-step="exchanging"] main { gap: .25rem; }
-    [data-step="exchanging"] button { min-height: 2.25rem; padding: .25rem 1rem; }
-    #start, #go { flex: 1 1 16rem; }
+    #start, #go { flex: 1 1 100%; }
     button.main:disabled { background: #94a3b8; }
     /* Without a mouse there is most likely no keyboard either. The key works all the same. */
     @media (hover: none) { #key { display: none; } }
@@ -76,6 +78,7 @@
 </head>
 <body data-step="ready">
 <main>
+  <button type="button" id="stop" data-on="aligning exchanging">中止</button>
   <div id="facing" data-on="aligning exchanging">
     <div id="panel">
       <div id="code"></div>
@@ -85,7 +88,7 @@
         <button type="button" id="larger" aria-label="大きく" disabled>＋</button>
       </div>
     </div>
-    <div id="view"><video id="camera" playsinline muted></video><svg id="outline" aria-hidden="true"></svg></div>
+    <div id="view"><video id="camera" playsinline muted></video><svg id="outline" aria-hidden="true"></svg><button type="button" id="turn" data-on="aligning" hidden></button></div>
   </div>
   <nav data-on="ready done" aria-label="つなぎ方">
     <div class="modes"><a href="../">背面カメラ<wbr>併用モード</a><a href="./" aria-current="page">前面カメラ<wbr>向かい合わせモード</a></div>
@@ -103,8 +106,6 @@
     <p id="camera-on" data-on="exchanging">カメラ使用中（映像は表示も保存も送信もしません）</p>
     <button type="button" class="main" id="start" data-on="ready done">はじめる</button>
     <button type="button" class="main" id="go" data-on="aligning" disabled>接続を開始<span id="key">（スペースを押す）</span></button>
-    <button type="button" id="turn" data-on="aligning" hidden></button>
-    <button type="button" id="stop" data-on="aligning exchanging">中止</button>
   </div>
   <details data-on="ready">
     <summary>設定</summary>

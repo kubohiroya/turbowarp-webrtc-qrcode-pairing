@@ -114,8 +114,8 @@ async function openCamera(choice: Parameters<CameraScanner['open']>[0]): Promise
   opened = await scanner.open(choice);
   element('view').classList.toggle('mirror', opened.facingMode !== 'environment');
   turn.hidden = !nextCamera(opened, await cameraIds());
-  const name = {user: '前面カメラ', environment: '背面カメラ'}[opened.facingMode ?? ''] ?? opened.label;
-  turn.textContent = name ? `カメラを切り替える（今：${name}）` : 'カメラを切り替える';
+  const name = {user: '前面', environment: '背面'}[opened.facingMode ?? ''] ?? opened.label;
+  turn.textContent = name ? `カメラを切り替え（今：${name}）` : 'カメラを切り替え';
   if (record) record.camera = `許可・${opened.facingMode ?? '向き不明'} ${opened.size}`;
 }
 
