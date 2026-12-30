@@ -25,7 +25,6 @@ export interface CheckRecord {
   camera: string;
   /** How this device could tell the user that codes were read. */
   vibration?: string;
-  lamp?: string;
   ownCodes?: number;
   readCodes?: number;
   gatheringCompleted?: boolean;
@@ -70,7 +69,7 @@ export function formatRecord(record: CheckRecord, network: string, note: string)
     ['ネットワーク', network],
     ['ICE', record.ice],
     ['カメラ', record.camera],
-    ['振動・ライト', `${record.vibration ?? '—'}・${record.lamp ?? '—'}`],
+    ['振動', record.vibration ?? '—'],
     ['QR を作る前にカメラを許可', record.cameraBeforeCode ? 'はい' : 'いいえ'],
     ['QR の version 上限', String(record.maxVersion)],
     ['QR の枚数（表示・読取り）', `${record.ownCodes ?? '—'}・${record.readCodes ?? '—'}`],

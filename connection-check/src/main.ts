@@ -11,7 +11,6 @@ import {copySheet, drawSheet} from './sheet.js';
 import {countCandidates} from './signal.js';
 
 const CODE_INTERVAL_MS = 700;
-const LAMP_MS = 100;
 const CONNECT_TIMEOUT_MS = 30_000;
 
 const element = <T extends HTMLElement>(id: string): T => document.getElementById(id) as T;
@@ -109,17 +108,13 @@ function showBanner(text: string): void {
   banner.hidden = false;
 }
 
-/** Tells the user of one code, or of the whole message, in every way this device allows. */
+/**
+ * Tells the user of one code, or of the whole message. The lamp beside the camera is left alone:
+ * on an iPhone it stayed on for seconds after it was told to go out.
+ */
 function signal(all: boolean): void {
   flash(element('flash'), all);
   if (record) record.vibration = vibrate(all);
-  if (!all) return;
-  const current = record;
-  void scanner.lamp(LAMP_MS).then((lit) => {
-    if (!current) return;
-    current.lamp = lit ? '使えた' : '使えない';
-    render();
-  });
 }
 
 /** The other device has read this one's codes, so they need not be held up any longer. */

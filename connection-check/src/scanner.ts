@@ -60,23 +60,6 @@ export class CameraScanner {
     }
   }
 
-  /** Lights the lamp beside the camera for a moment. Returns false where a page cannot use it. */
-  public async lamp(milliseconds: number): Promise<boolean> {
-    const track = this.stream?.getVideoTracks()[0];
-    const abilities = track?.getCapabilities?.() as {torch?: boolean} | undefined;
-    if (!track || !abilities?.torch) return false;
-    const light = (torch: boolean): Promise<void> =>
-      track.applyConstraints({advanced: [{torch} as MediaTrackConstraintSet]});
-    try {
-      await light(true);
-      // A track that is stopped meanwhile puts the lamp out by itself.
-      setTimeout(() => void light(false).catch(() => undefined), milliseconds);
-      return true;
-    } catch {
-      return false;
-    }
-  }
-
   public close(): void {
     this.generation += 1;
     this.release();
