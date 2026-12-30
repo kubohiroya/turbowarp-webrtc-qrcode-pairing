@@ -137,9 +137,8 @@ function finish(result: 'connected' | 'failed', message: string, error?: string)
   const connected = result === 'connected';
   setScreen(record.role === 'show' ? 6 : 7);
   showBanner(connected ? '接続できました' : '接続できませんでした', !connected);
-  say(connected ? message : `${message}もう一度試すときは、どちらか1台で「最初から（画面①を開く）」を押してください。`);
+  say(connected ? message : `${message}もう一度試すときは、左上の「←」で画面①に戻ってください。`);
   element('result').hidden = false;
-  element<HTMLButtonElement>('again').disabled = false;
   render();
 }
 
@@ -354,7 +353,6 @@ function begin(role: Role): number {
   offerId = '';
   swapped = false;
   element('result').hidden = true;
-  element<HTMLButtonElement>('again').disabled = true;
   record = {
     startedAt: new Date(),
     attempt: attemptsMade,
@@ -511,7 +509,6 @@ element('swap').addEventListener('click', () => {
   swapped = true;
   void screen3();
 });
-element('again').addEventListener('click', restart);
 turn.addEventListener('click', () => void turnCamera());
 ice.addEventListener('change', showPageLink);
 showSheet.addEventListener('change', () => drawCode?.());

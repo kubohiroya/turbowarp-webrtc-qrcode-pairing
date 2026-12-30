@@ -21,7 +21,7 @@
     #scene svg { display: block; margin: 0 auto; max-height: 14rem; max-width: 100%; }
     /* The code comes first: the camera of a laptop or tablet is usually above the screen. */
     /* The browser's own notice that the camera is in use can lie over the top of the page. */
-    [data-step="ready"] main { padding-top: 3rem; }
+    [data-step="ready"] main, [data-step="done"] main { padding-top: 3rem; }
     #facing { flex: 1 1 0; gap: .75rem; margin-top: 32px; min-height: 20rem; }
     #panel, #view { flex: 1 1 0; position: relative; }
     #panel { background: #fff; color: #111; container-type: size; }
@@ -88,7 +88,7 @@
 </head>
 <body data-step="ready">
 <main>
-  <button type="button" id="back" data-on="ready aligning exchanging">←</button>
+  <button type="button" id="back">←</button>
   <div id="facing" data-on="aligning exchanging">
     <div id="panel">
       <div id="code"></div>
@@ -111,7 +111,7 @@
   <div id="progress" data-on="exchanging" aria-hidden="true"></div>
   <div id="buttons">
     <p id="camera-on" data-on="exchanging">カメラ使用中（映像は表示も保存も送信もしません）</p>
-    <button type="button" class="main" id="start" data-on="ready done">はじめる</button>
+    <button type="button" class="main" id="start" data-on="ready">はじめる</button>
     <button type="button" class="main" id="go" data-on="aligning" disabled>接続を開始<span id="key">（スペースを押す）</span></button>
   </div>
   <details data-on="ready">
@@ -137,7 +137,6 @@
     </label>
     <p><button type="button" id="copy">記録をコピー</button> <span id="copy-result" role="status" aria-live="polite"></span></p>
     <p>記録に IP アドレスと接続情報は含みません。自動で送信もしません。</p>
-  <p><a href="../">別のつなぎ方を選ぶ</a></p>
   </section>
   <div id="flash" aria-hidden="true"></div>
 </main>

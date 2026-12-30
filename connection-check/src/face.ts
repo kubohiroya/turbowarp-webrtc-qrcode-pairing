@@ -80,7 +80,6 @@ function showBanner(text: string, failed = false): void {
 /** Nothing is running, and nothing of an earlier attempt is shown. */
 function ready(): void {
   stop();
-  element('start').textContent = 'はじめる';
   setStep('ready', '2台を向かい合わせに置く', '2台の両方でこのページを開き、それぞれ「はじめる」を押してから、キーボードが内側になるように向かい合わせます。画面は倒さず、まっすぐ立ててください。');
 }
 
@@ -112,14 +111,13 @@ function finish(result: 'connected' | 'failed', text: string, error?: string): v
   const title = connected ? '接続できました' : '接続できませんでした';
   setStep('done', '接続', text);
   showBanner(title, !connected);
-  element('start').textContent = 'もう一度はじめる';
   render();
 }
 
 function fail(error: unknown): void {
   const reason =
     error instanceof DOMException ? `${error.name}: ${error.message}` : error instanceof Error ? error.message : String(error);
-  finish('failed', `理由: ${reason}`, reason);
+  finish('failed', `もう一度試すときは、左上の「←」で戻ってください。理由: ${reason}`, reason);
 }
 
 async function openCamera(choice: Parameters<CameraScanner['open']>[0]): Promise<void> {
