@@ -7,13 +7,18 @@ export function scene(showing: 'you' | 'they'): string {
     `<g fill="${color}"><circle cx="${x}" cy="34" r="14"/><path d="M${x - 24} 104v-22a24 24 0 0 1 48 0v22z"/></g>`;
   const code = (x: number, y: number, unit: number): string =>
     [[0, 0], [5, 0], [0, 5]]
-      .map(([a = 0, b = 0]) => `<path d="M${x + a * unit} ${y + b * unit}h${3 * unit}v${3 * unit}h-${3 * unit}z"/>`)
+      .map(
+        ([a = 0, b = 0]) =>
+          // A ring with a dot in it, as in the corners of a real code.
+          `<path fill-rule="evenodd" d="M${x + a * unit} ${y + b * unit}h${3 * unit}v${3 * unit}h-${3 * unit}zm${unit * 0.6} ${unit * 0.6}v${unit * 1.8}h${unit * 1.8}v-${unit * 1.8}z"/>` +
+          `<path d="M${x + (a + 1.1) * unit} ${y + (b + 1.1) * unit}h${unit * 0.8}v${unit * 0.8}h-${unit * 0.8}z"/>`
+      )
       .concat([[4, 1], [4, 4], [6, 4], [5, 5], [7, 6], [4, 7], [6, 7], [1, 4]]
         .map(([a = 0, b = 0]) => `<path d="M${x + a * unit} ${y + b * unit}h${unit}v${unit}h-${unit}z"/>`))
       .join('');
   // Drawn with the showing side on the left, and turned over when that is the other person.
   const devices = `
-    <path d="M150 62 236 40v68z" fill="#22c55e" opacity=".25"/>
+    <path d="M236 72 152 40v62z" fill="#22c55e" opacity=".3"/>
     <rect x="84" y="40" width="66" height="62" rx="6" fill="#fff" stroke="#334155" stroke-width="4"/>
     <g fill="#111">${code(97, 51, 5)}</g>
     <rect x="236" y="36" width="44" height="72" rx="7" fill="#1e293b" stroke="#64748b" stroke-width="3"/>
