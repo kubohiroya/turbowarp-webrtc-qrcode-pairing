@@ -11,7 +11,7 @@ import {copySheet, drawSheet} from './sheet.js';
 import {countCandidates} from './signal.js';
 
 const CODE_INTERVAL_MS = 700;
-const LAMP_MS = 700;
+const LAMP_MS = 100;
 const CONNECT_TIMEOUT_MS = 30_000;
 
 const element = <T extends HTMLElement>(id: string): T => document.getElementById(id) as T;
