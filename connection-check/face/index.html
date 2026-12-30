@@ -19,25 +19,22 @@
     textarea, input[type="text"] { box-sizing: border-box; width: 100%; }
     [hidden] { display: none !important; }
     #scene svg { display: block; margin: 0 auto; max-height: 14rem; max-width: 100%; }
-    /* The code comes first: the camera of a laptop or tablet is usually above the screen. */
+    /* The code stands right below the camera, so that two devices opposite each other look straight at it. */
     /* The browser's own notice that the camera is in use can lie over the top of the page. */
     [data-step="ready"] main, [data-step="done"] main { padding-top: 3rem; }
-    #facing { flex: 1 1 0; gap: .75rem; margin-top: 32px; min-height: 20rem; }
-    #panel, #view { flex: 1 1 0; position: relative; }
-    #panel { background: #fff; color: #111; container-type: size; }
-    /* The buttons stay clear of the code: below it, or beside it where the panel is wide enough. */
-    #code { inset: 0 0 clamp(0px, (100cqh + 17.5rem - 100cqw) * 999, 2.75rem); position: absolute; }
-    #code svg { height: 100%; transform: scale(var(--size, 1)); width: 100%; }
-    #size { align-items: center; bottom: .25rem; display: flex; gap: .125rem; position: absolute; right: .25rem; }
+    #facing { flex: 1 1 0; margin-top: 32px; min-height: 20rem; }
+    #panel { background: #fff; color: #111; container-type: size; flex: 1; position: relative; }
+    /* Fingers move the code here, not the page. Its place is set by the script. */
+    #panel { cursor: grab; overflow: hidden; touch-action: none; user-select: none; -webkit-user-select: none; }
+    #panel.held { cursor: grabbing; }
+    #code { pointer-events: none; position: absolute; }
+    #code svg { display: block; height: 100%; width: 100%; }
+    #size { align-items: center; bottom: .25rem; cursor: auto; display: flex; gap: .125rem; left: .25rem; position: absolute; }
     #size button { background: #f1f5f9; border: 1px solid #64748b; border-radius: .375rem; color: #111; font-weight: 700; min-height: 2.25rem; padding: 0; width: 2.5rem; }
     #size button:disabled { opacity: .35; }
     #size output { font-size: .9rem; min-width: 3rem; text-align: center; }
-    /* A phone has room beside the code for the buttons only one above the other. */
-    @container (max-width: 30rem) and (min-aspect-ratio: 1.5) {
-      #code { bottom: 0; }
-      #size { flex-direction: column-reverse; }
-    }
-    #view { background: #000; }
+    #view { aspect-ratio: var(--ratio, 1.333); background: #000; bottom: .25rem; cursor: auto; position: absolute; right: .25rem; width: min(45cqw, 34cqh * var(--ratio, 1.333)); }
+    @container (min-aspect-ratio: 1.4) { #view { width: min(24cqw, 60cqh * var(--ratio, 1.333)); } }
     #camera, #outline { height: 100%; inset: 0; object-fit: contain; position: absolute; width: 100%; }
     .mirror > :is(#camera, #outline) { transform: scaleX(-1); }
     #turn { background: rgb(0 0 0 / .6); border: 1px solid #fff; border-radius: 50%; color: #fff; display: grid; height: 2.75rem; min-height: 0; padding: 0; place-items: center; position: absolute; right: .25rem; top: .25rem; width: 2.75rem; }
@@ -45,9 +42,8 @@
     #turn svg { fill: none; height: 2.1rem; stroke: currentColor; stroke-linecap: round; stroke-linejoin: round; stroke-width: 1.8; width: 2.1rem; }
     /* Beside the browser's notice, in the room left for it. */
     #back { font-size: 1.25rem; left: .5rem; min-height: 2.25rem; min-width: 3rem; padding: .125rem .75rem; position: fixed; top: .125rem; }
-    #outline polygon { fill: none; stroke: #22c55e; stroke-linejoin: round; stroke-width: 10; }
-    #outline rect { fill: none; stroke: #fff; stroke-dasharray: 24 16; stroke-width: 5; }
-    @media (orientation: portrait) { #facing { flex-direction: column; } #panel { flex-grow: 1.4; } }
+    #outline polygon { fill: none; stroke: #22c55e; stroke-linejoin: round; stroke-width: 24; }
+    #outline rect { fill: none; stroke: #fff; stroke-dasharray: 48 32; stroke-width: 12; }
     /* The camera goes on without its picture. An element that is not drawn at all may stop playing. */
     [data-step="exchanging"] #view { height: 1px; opacity: 0; overflow: hidden; pointer-events: none; position: fixed; width: 1px; }
     #status { font-size: 1.1rem; font-weight: 600; }
@@ -67,6 +63,8 @@
     [data-step="exchanging"] #status { display: none; }
     [data-step="exchanging"] main { gap: .25rem; }
     @media (max-width: 30rem) {
+      #turn { height: 2rem; width: 2rem; }
+      #turn svg { height: 1.5rem; width: 1.5rem; }
       h1 { font-size: 1.1rem; }
       [data-step="aligning"] #status { font-size: .9rem; }
       #facing { min-height: 18rem; }
@@ -97,8 +95,8 @@
         <output id="percent">100%</output>
         <button type="button" id="larger" aria-label="大きく" disabled>＋</button>
       </div>
+      <div id="view"><video id="camera" playsinline muted></video><svg id="outline" aria-hidden="true"></svg><button type="button" id="turn" data-on="aligning" hidden><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M10.5 12.5h2l1.25-1.5h4.5l1.25 1.5h2a1 1 0 0 1 1 1v6a1 1 0 0 1-1 1h-11a1 1 0 0 1-1-1v-6a1 1 0 0 1 1-1z"/><circle cx="16" cy="16.25" r="1.9"/><path d="M3.5 11A13.5 13.5 0 0 1 28 8M28.5 3.5V8H24M28.5 21A13.5 13.5 0 0 1 4 24M3.5 28.5V24H8"/></svg></button></div>
     </div>
-    <div id="view"><video id="camera" playsinline muted></video><svg id="outline" aria-hidden="true"></svg><button type="button" id="turn" data-on="aligning" hidden><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M10.5 12.5h2l1.25-1.5h4.5l1.25 1.5h2a1 1 0 0 1 1 1v6a1 1 0 0 1-1 1h-11a1 1 0 0 1-1-1v-6a1 1 0 0 1 1-1z"/><circle cx="16" cy="16.25" r="1.9"/><path d="M3.5 11A13.5 13.5 0 0 1 28 8M28.5 3.5V8H24M28.5 21A13.5 13.5 0 0 1 4 24M3.5 28.5V24H8"/></svg></button></div>
   </div>
   <h1 id="title"></h1>
   <div id="scene" data-on="ready"></div>
