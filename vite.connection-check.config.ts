@@ -7,7 +7,7 @@ export default defineConfig({
   base: './',
   build: {
     rollupOptions: {
-      input: ['index.html', 'face/index.html'].map((page) =>
+      input: ['index.html', 'rear/index.html', 'face/index.html'].map((page) =>
         fileURLToPath(new URL(`./connection-check/${page}`, import.meta.url))
       )
     },
