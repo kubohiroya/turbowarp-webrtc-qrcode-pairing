@@ -84,7 +84,7 @@ function finish(result: CheckRecord['result'], text: string, error?: string): vo
   stop();
   const connected = result === 'connected';
   const title = connected ? '接続できました' : result === 'failed' ? '接続できませんでした' : '中止しました';
-  setStep('done', '向かい合わせでつなぐ', text);
+  setStep('done', '前面カメラ向かい合わせモード', text);
   showBanner(title, !connected);
   element('start').textContent = 'もう一度はじめる';
   render();
@@ -200,7 +200,7 @@ async function start(): Promise<void> {
         clearInterval(ticking);
         handshake?.stop();
         scanner.close();
-        setStep('done', '向かい合わせでつなぐ', 'つながりました。送受信を確かめています。');
+        setStep('done', '前面カメラ向かい合わせモード', 'つながりました。送受信を確かめています。');
         showBanner('接続できました');
         flash(element('flash'), true);
         render();
@@ -331,4 +331,4 @@ element('copy').addEventListener('click', async () => {
 });
 
 element('scene').innerHTML = faceScene();
-setStep('ready', '向かい合わせでつなぐ', '2台の両方でこのページを開き、それぞれ「はじめる」を押してから、キーボードが内側になるように向かい合わせます。画面は倒さず、まっすぐ立ててください。');
+setStep('ready', '前面カメラ向かい合わせモード', '2台の両方でこのページを開き、それぞれ「はじめる」を押してから、キーボードが内側になるように向かい合わせます。画面は倒さず、まっすぐ立ててください。');

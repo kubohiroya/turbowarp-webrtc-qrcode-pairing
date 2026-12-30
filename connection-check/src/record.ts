@@ -71,7 +71,7 @@ export function formatRecord(record: CheckRecord, network: string, note: string)
     ['日時', record.startedAt.toISOString()],
     ['開始', `ページを開いてから ${record.secondsSinceOpened.toFixed(1)} 秒後・${record.attempt} 回目${record.openedByLink ? '（相手の QR から開いた）' : ''}`],
     ['結果', results[record.result] + (record.error ? `: ${record.error}` : '')],
-    ['方式', record.face ? '向かい合わせ' : '順番に撮影'],
+    ['方式', record.face ? '前面カメラ向かい合わせモード' : '背面カメラ併用モード'],
     ['この端末の役割', record.role === 'show' ? '先に見せる側' : '先に読む側'],
     ['この端末', record.userAgent],
     ['相手の端末', record.peerUserAgent ?? '—'],
