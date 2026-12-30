@@ -1,6 +1,5 @@
 /**
- * How well a device sees the one it names: not at the moment, now, long enough while being seen as well,
- * or well enough that it has started to exchange codes.
+ * How far a device is with the one it names: does not see it now, sees it, asks it to start, has started.
  */
 export const SIGHT = {none: 0, sees: 1, ready: 2, started: 3} as const;
 export type Sight = (typeof SIGHT)[keyof typeof SIGHT];

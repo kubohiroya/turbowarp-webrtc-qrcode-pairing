@@ -10,11 +10,11 @@ const TURN_MS = 700;
 const LOST_MS = 3000;
 /** The same while the user is still placing the devices, where the screen has to tell what is true now. */
 const BLINK_MS = 1200;
-/** The devices have to see each other for this long before they start, so that a glance in passing does not count. */
-const HOLD_MS = 1500;
+/** Devices that see each other for this long start, or go on, without being told to. */
+const START_MS = 5000;
 
 /**
- * `aligning`: looking for each other. `exchanging`: both have seen each other for a while, and both know it.
+ * `aligning`: looking for each other. `exchanging`: both see each other, and one of them asked to start.
  * `connecting`: every code has arrived, and WebRTC takes over.
  */
 export type FacePhase = 'aligning' | 'exchanging' | 'connecting';
@@ -54,8 +54,8 @@ export class FaceHandshake {
   /** While aligning or lost: this device sees the other, and the other sees this one. */
   public sees = false;
   public isSeen = false;
-  /** Both for long enough. Stays until the other device is out of sight. */
-  private ready = false;
+  /** Asks the other device to start, until that one is out of sight. */
+  public ready = false;
   private since = 0;
   /**
    * What is being collected, by the sequence the codes name. The pair beside may be in view as well,
@@ -84,6 +84,19 @@ export class FaceHandshake {
   /** Both devices come to the same answer without asking each other. */
   public get role(): Role {
     return this.id > this.peer ? 'show' : 'read';
+  }
+
+  /** How long until this device asks to start by itself, while both see each other. */
+  public get remainingMs(): number {
+    return Math.max(0, START_MS - (this.now() - this.since));
+  }
+
+  /** The user need not wait. One of the two devices is enough. */
+  public request(): void {
+    if (this.stopped || !this.placing || !this.isSeen || this.ready) return;
+    this.ready = true;
+    this.options.onChange();
+    this.display();
   }
 
   public stop(): void {
@@ -174,12 +187,12 @@ export class FaceHandshake {
       if (this.phase === 'exchanging' && theirs < SIGHT.ready) this.lose();
       return;
     }
-    if (this.ready && theirs >= SIGHT.ready) {
+    if (theirs === SIGHT.ready || (this.ready && theirs === SIGHT.started)) {
       this.start();
       return;
     }
     // A device that has started may not have noticed yet that it is out of sight.
-    const isSeen = theirs === SIGHT.sees || theirs === SIGHT.ready;
+    const isSeen = theirs === SIGHT.sees;
     if (isSeen && !this.isSeen) this.since = this.now();
     if (!isSeen) this.ready = false;
     const changed = !this.sees || isSeen !== this.isSeen;
@@ -187,14 +200,11 @@ export class FaceHandshake {
     this.isSeen = isSeen;
     if (changed) this.options.onChange();
     this.settle();
-    if (this.ready && theirs === SIGHT.ready) this.start();
-    else this.display();
+    this.display();
   }
 
   private settle(): void {
-    if (this.ready || !this.isSeen || this.now() - this.since < HOLD_MS) return;
-    this.ready = true;
-    this.display();
+    if (this.isSeen && this.remainingMs === 0) this.request();
   }
 
   /** Out of sight while being placed. Another device may be meant now, unless they had started. */

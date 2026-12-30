@@ -105,14 +105,28 @@ describe('two devices facing each other', () => {
     expect([a.handshake.phase, b.handshake.phase]).toEqual(['aligning', 'aligning']);
   });
 
+  it.each([0, 1])('start together at once when device %i is told to, but not before both see each other', async (index) => {
+    const {time, a, b} = pair();
+    const told = [a, b][index]!;
+    told.handshake.request();
+    await run(a, b, time, 1000, () => [index === 0, index === 1]);
+    told.handshake.request();
+    expect([told.handshake.sees, told.handshake.isSeen, told.handshake.ready]).toEqual([true, false, false]);
+    await run(a, b, time, 1000);
+    expect([a.handshake.phase, b.handshake.phase]).toEqual(['aligning', 'aligning']);
+    told.handshake.request();
+    await run(a, b, time, 500);
+    expect([a.handshake.phase, b.handshake.phase]).toEqual(['exchanging', 'exchanging']);
+  });
+
   it('start together, and not while only one sees the other', async () => {
     const {time, a, b} = pair();
     let apart = 0;
-    for (let step = 0; step < 60; step += 1) {
-      // B sees A only now and then until step 30.
-      await run(a, b, time, 100, () => [true, step >= 30 || step % 20 < 3]);
+    for (let step = 0; step < 160; step += 1) {
+      // B sees A only now and then until step 80.
+      await run(a, b, time, 100, () => [true, step >= 80 || step % 20 < 3]);
       if (a.handshake.phase !== b.handshake.phase) apart += 1;
-      if (step < 30) expect([a.handshake.phase, b.handshake.phase]).toEqual(['aligning', 'aligning']);
+      if (step < 80) expect([a.handshake.phase, b.handshake.phase]).toEqual(['aligning', 'aligning']);
     }
     expect(a.handshake.phase).not.toBe('aligning');
     expect(apart).toBeLessThanOrEqual(5);
@@ -138,12 +152,12 @@ describe('two devices facing each other', () => {
 
   it('go on from where they were after losing sight of each other', async () => {
     const {time, a, b} = pair();
-    for (let turn = 0; turn < 50 && !a.events.includes('2/8') && a.events.length < 2; turn += 1) await run(a, b, time, 100);
+    for (let turn = 0; turn < 120 && !a.events.includes('2/8') && a.events.length < 2; turn += 1) await run(a, b, time, 100);
     const before = [...a.events];
     expect(before.length).toBeGreaterThan(0);
     await run(a, b, time, 4000, () => [false, false]);
     expect([a.handshake.lost, b.handshake.lost]).toEqual([true, true]);
-    await run(a, b, time, 10_000);
+    await run(a, b, time, 15_000);
     expect(a.handshake.lost).toBe(false);
     expect(a.events.slice(0, before.length)).toEqual(before);
     expect(a.events.filter((event) => event.startsWith('1/'))).toHaveLength(1);
@@ -168,7 +182,7 @@ describe('two devices facing each other', () => {
 
   it('start again together when one of them did', async () => {
     const {time, a, b} = pair();
-    await run(a, b, time, 2500);
+    await run(a, b, time, 6000);
     expect(b.handshake.phase).toBe('exchanging');
     const again = new Device('EEEEEEEE', () => time.now);
     await run(again, b, time, 2000);
@@ -181,7 +195,7 @@ describe('two devices facing each other', () => {
     const time = {now: 0};
     const a = new Device('AAAAAAAA', () => time.now);
     const b = new Device('BBBBBBBB', () => time.now, 'x', {createOffer: () => Promise.reject(new Error('no'))});
-    await run(a, b, time, 3000);
+    await run(a, b, time, 7000);
     expect(b.events).toContain('error Error: no');
   });
 });
