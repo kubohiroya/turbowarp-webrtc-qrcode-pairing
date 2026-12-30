@@ -248,10 +248,8 @@ describe('chime', () => {
       public resume = (): Promise<void> => new Promise(() => undefined);
     }
     vi.stubGlobal('AudioContext', SilentContext);
-    const ready = vi.fn();
-    expect(await new Chime(ready).play(CONNECTED, 20)).toBe('音の許可がない');
-    expect(ready).toHaveBeenLastCalledWith(false);
+    expect(await new Chime().play(CONNECTED, 20)).toBe('音の許可がない');
     vi.unstubAllGlobals();
-    expect(await new Chime(ready).play(CONNECTED, 20)).toBe('使えない');
+    expect(await new Chime().play(CONNECTED, 20)).toBe('使えない');
   });
 });

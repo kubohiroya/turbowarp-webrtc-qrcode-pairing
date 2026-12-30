@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="color-scheme" content="light dark">
   <meta name="robots" content="noindex">
-  <title>向かい合わせでつなぐ</title>
+  <title>前面カメラ向かい合わせモード</title>
   <style>
     :root { font-family: system-ui, sans-serif; line-height: 1.45; }
     body { margin: 0; }
@@ -58,6 +58,9 @@
     [data-step="exchanging"] [data-on~="exchanging"], [data-step="done"] [data-on~="done"] { display: revert; }
     [data-step="aligning"] #facing, [data-step="exchanging"] #facing, [data-step="aligning"] #seen { display: flex; }
     [data-step="exchanging"] #progress { display: flex; }
+    .modes { border: 2px solid #1d4ed8; border-radius: .5rem; display: flex; overflow: hidden; }
+    .modes a { align-content: center; color: inherit; flex: 1; font-size: .9rem; line-height: 1.3; min-height: 2.5rem; padding: .125rem .25rem; text-align: center; text-decoration: none; word-break: keep-all; }
+    .modes [aria-current] { background: #1d4ed8; color: #fff; font-weight: 700; }
   </style>
 </head>
 <body data-step="ready">
@@ -66,6 +69,9 @@
     <div id="code"></div>
     <div id="view"><video id="camera" playsinline muted></video><svg id="outline" aria-hidden="true"></svg></div>
   </div>
+  <nav data-on="ready done" aria-label="つなぎ方">
+    <div class="modes"><a href="../">背面カメラ<wbr>併用モード</a><a href="./" aria-current="page">前面カメラ<wbr>向かい合わせモード</a></div>
+  </nav>
   <h1 id="title"></h1>
   <div id="scene" data-on="ready"></div>
   <p id="banner" role="status" aria-live="assertive" hidden></p>
@@ -79,11 +85,11 @@
     <p id="camera-on" data-on="exchanging">カメラ使用中（映像は表示も保存も送信もしません）</p>
     <button type="button" class="main" id="start" data-on="ready done">はじめる</button>
     <button type="button" id="turn" data-on="aligning" hidden></button>
-    <button type="button" id="stop" data-on="aligning exchanging">やめる</button>
+    <button type="button" id="stop" data-on="aligning exchanging">中止</button>
   </div>
   <details data-on="ready">
-    <summary>条件を変える</summary>
-    <label>QR の細かさ
+    <summary>設定</summary>
+    <label>QRコードの細かさ
       <select id="max-version">
         <option value="6">とても粗い（version 6 まで・枚数は多い）</option>
         <option value="10" selected>粗い（version 10 まで）</option>
@@ -91,7 +97,6 @@
       </select>
     </label>
   </details>
-  <p data-on="ready done"><a href="../">スマートフォンなどの背面カメラを使ってつなぐ</a></p>
   <section id="result" data-on="done">
     <h2>記録</h2>
     <label>ネットワーク（例: 学校の Wi-Fi、スマートフォンのテザリング）
