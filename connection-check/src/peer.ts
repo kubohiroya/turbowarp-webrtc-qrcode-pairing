@@ -11,11 +11,12 @@ const GATHER_QUIET_MS = 500;
 
 type ControlMessage =
   | {t: 'hello'; userAgent: string}
-  | {t: 'ping' | 'pong'; n: number}
+  | {t: 'ping'; n: number}
+  | {t: 'pong'; n: number; now: number}
   | {t: 'bulk'; bytes: number}
   | {t: 'bulk-received'}
   | {t: 'result'; speed: SpeedResult}
-  | {t: 'chime'; inMs: number};
+  | {t: 'chime'; at: number};
 
 export interface PeerEvents {
   onOpen(): void;
@@ -33,6 +34,9 @@ export class CheckPeer {
   /** Whether the browser reported the end of gathering before the code was made. */
   public gatheringCompleted = false;
   private bulkLeft = 0;
+  /** When the last answer left the other device, on its clock, and how far that clock is ahead of this one. */
+  private peerNow = 0;
+  private clockAhead = 0;
   private readonly waiting = new Map<string, () => void>();
 
   public constructor(
@@ -74,7 +78,10 @@ export class CheckPeer {
       const answered = this.waitFor(`pong${n}`);
       this.send({t: 'ping', n});
       await answered;
-      trips.push(performance.now() - start);
+      const trip = performance.now() - start;
+      // The quickest answer tells the clock of the other device best.
+      if (trip < Math.min(...trips)) this.clockAhead = this.peerNow - (start + trip / 2);
+      trips.push(trip);
     }
     const channel = this.requireChannel();
     const start = performance.now();
@@ -98,9 +105,9 @@ export class CheckPeer {
     return speed;
   }
 
-  /** Asks the other device to ring together with this one, which rings in `leadMs`. */
-  public announceChime(leadMs: number, roundTripMs: number): void {
-    this.send({t: 'chime', inMs: Math.max(0, leadMs - roundTripMs / 2)});
+  /** Asks the other device to join the chime that starts here in `leadMs`. Needs `measure` first. */
+  public announceChime(leadMs: number): void {
+    this.send({t: 'chime', at: performance.now() + leadMs + this.clockAhead});
   }
 
   /** The route in use, by candidate type only. */
@@ -165,8 +172,9 @@ export class CheckPeer {
       case 'hello':
         return this.events.onHello(String(message.userAgent));
       case 'ping':
-        return this.send({t: 'pong', n: message.n});
+        return this.send({t: 'pong', n: message.n, now: performance.now()});
       case 'pong':
+        this.peerNow = message.now;
         return this.settle(`pong${message.n}`);
       case 'bulk':
         this.bulkLeft = message.bytes;
@@ -176,7 +184,7 @@ export class CheckPeer {
       case 'result':
         return this.events.onPeerResult(message.speed);
       case 'chime':
-        return this.events.onChime(Number(message.inMs));
+        return this.events.onChime(Number(message.at) - performance.now());
     }
   }
 

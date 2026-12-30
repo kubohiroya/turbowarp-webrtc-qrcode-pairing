@@ -4,7 +4,7 @@ import {MessageCollector, type CodeRead} from '../connection-check/src/collect.j
 import {vibrate} from '../connection-check/src/feedback.js';
 import {parseReaderLink, readerLink} from '../connection-check/src/link.js';
 import {formatRecord, median, type CheckRecord} from '../connection-check/src/record.js';
-import {Chime, VOICES} from '../connection-check/src/chime.js';
+import {Chime, MELODY} from '../connection-check/src/chime.js';
 import {nextCamera, type OpenedCamera} from '../connection-check/src/scanner.js';
 import {countCandidates, decodeSignal, encodeSignal} from '../connection-check/src/signal.js';
 import {createPairingCodes, type PairingCodes} from '../src/qr/courier.js';
@@ -219,10 +219,12 @@ describe('progress of reading', () => {
 });
 
 describe('chime', () => {
-  it('gives the first device the two low voices and the second the two high ones', () => {
-    const voices = [...VOICES.show, ...VOICES.read];
-    expect(new Set(voices).size).toBe(4);
-    expect(voices).toEqual([...voices].sort((a, b) => a - b));
+  it('goes up in turns and ends with all four voices at once', () => {
+    const alone = MELODY.filter(({step}) => step < 4);
+    expect(alone.map(({role, step}) => [role, step])).toEqual([['show', 0], ['read', 1], ['show', 2], ['read', 3]]);
+    expect(alone.map(({pitch}) => pitch)).toEqual([523.25, 659.26, 783.99, 987.77]);
+    const voices = (notes: typeof MELODY): string[] => notes.map(({role, pitch}) => `${role} ${pitch}`).sort();
+    expect(voices(MELODY.filter(({step}) => step === 4))).toEqual(voices(alone));
   });
 
   it('gives up without an error when the browser keeps the page silent', async () => {

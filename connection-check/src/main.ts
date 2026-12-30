@@ -308,9 +308,9 @@ function createPeer(role: Role, current: number): CheckPeer {
   const complete = (): void => {
     if (current !== attempt || !record?.sent || !record.peerSent) return;
     record.times.finished = elapsed();
-    // One device gives the word, so that both ring as one chord.
+    // One device gives the word, so that both play one melody.
     if (role === 'show') {
-      peer?.announceChime(LEAD_MS, record.sent.rttMedian);
+      peer?.announceChime(LEAD_MS);
       playChime(role, LEAD_MS);
     }
     // Leave time for the last message to reach the other device before closing.

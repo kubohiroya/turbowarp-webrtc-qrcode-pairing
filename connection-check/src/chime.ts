@@ -1,31 +1,42 @@
 import type {Role} from './record.js';
 
-/** C major in close position: each device rings two of the four voices. High enough for a phone's speaker. */
-export const VOICES: Record<Role, readonly [number, number]> = {
-  show: [523.25, 659.26],
-  read: [783.99, 1046.5]
-};
+const [DO, MI, SO, SI] = [523.25, 659.26, 783.99, 987.77];
+const STEP_SECONDS = 0.28;
+/** The devices take turns up the chord, and then sound it together. High enough for a phone's speaker. */
+export const MELODY: readonly {readonly role: Role; readonly pitch: number; readonly step: number}[] = [
+  {role: 'show', pitch: DO, step: 0},
+  {role: 'read', pitch: MI, step: 1},
+  {role: 'show', pitch: SO, step: 2},
+  {role: 'read', pitch: SI, step: 3},
+  {role: 'show', pitch: DO, step: 4},
+  {role: 'show', pitch: SO, step: 4},
+  {role: 'read', pitch: MI, step: 4},
+  {role: 'read', pitch: SI, step: 4}
+];
 /** Long enough for the word to reach the other device, too short to be felt as a delay. */
-export const LEAD_MS = 200;
-const RING_SECONDS = 2.4;
+export const LEAD_MS = 300;
+const NOTE_SECONDS = 0.9;
+const CHORD_SECONDS = 2.4;
 /** Overtone and its share of the loudness: a sine wave alone sounds like a test tone, not a bell. */
-const PARTIALS = [[1, 0.26], [2, 0.07], [3, 0.03]] as const;
+const PARTIALS = [[1, 0.24], [2, 0.06], [3, 0.03]] as const;
 
 export type ChimeResult = '鳴らした' | '音の許可がない' | '使えない';
 
-/** Draws the two voices of one device into the context, starting at the given time of its clock. */
-export function ring(context: BaseAudioContext, role: Role, at: number): void {
-  for (const pitch of VOICES[role]) {
+/** Draws the part of one device into the context, with the melody starting at the given time of its clock. */
+export function ring(context: BaseAudioContext, role: Role, start: number): void {
+  for (const note of MELODY.filter((each) => each.role === role)) {
+    const at = start + note.step * STEP_SECONDS;
+    const seconds = note.step === 4 ? CHORD_SECONDS : NOTE_SECONDS;
     for (const [multiple, loudness] of PARTIALS) {
       const tone = context.createOscillator();
       const level = context.createGain();
-      tone.frequency.value = pitch * multiple;
+      tone.frequency.value = note.pitch * multiple;
       level.gain.setValueAtTime(0, at);
       level.gain.linearRampToValueAtTime(loudness, at + 0.008);
-      level.gain.exponentialRampToValueAtTime(0.0001, at + RING_SECONDS / multiple);
+      level.gain.exponentialRampToValueAtTime(0.0001, at + seconds / multiple);
       tone.connect(level).connect(context.destination);
       tone.start(at);
-      tone.stop(at + RING_SECONDS / multiple);
+      tone.stop(at + seconds / multiple);
     }
   }
 }
