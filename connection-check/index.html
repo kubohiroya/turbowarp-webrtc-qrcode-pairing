@@ -32,7 +32,7 @@
     [data-screen="1"] #code-count { font-size: .8rem; font-weight: 400; }
     /* A coarse code, still easy to read when small, so that the button stays in sight. */
     [data-screen="1"] #code { min-height: 11rem; }
-    @media (max-width: 30rem) { h1 { font-size: 1.1rem; } #status { font-size: 1rem; } }
+    @media (max-width: 30rem) { h1 { font-size: 1.1rem; } #status { font-size: 1rem; } #buttons button:not(.main) { padding-inline: .75rem; } }
     #banner { background: #15803d; border-radius: .5rem; color: #fff; font-size: 2rem; font-weight: 700; line-height: 1.3; padding: .5rem 1rem; text-align: center; }
     #banner.failed { background: #b91c1c; }
     #flash { border: 1.25rem solid #22c55e; inset: 0; opacity: 0; pointer-events: none; position: fixed; z-index: 1; }
@@ -68,6 +68,7 @@
     <button type="button" id="turn" data-on="2 4" hidden></button>
     <button type="button" id="back" data-on="4">画面③に戻る</button>
     <button type="button" id="stop" data-on="2 3 4 5">やめる</button>
+    <button type="button" id="swap" data-on="2">画面③を開く（役割を交代）</button>
     <button type="button" class="main" id="again" data-on="6 7" disabled>画面①に戻る</button>
   </div>
 

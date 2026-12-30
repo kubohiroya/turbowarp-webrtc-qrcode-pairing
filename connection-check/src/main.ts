@@ -65,6 +65,8 @@ let attempt = 0;
 let attemptsMade = 0;
 /** The message ID of the code on screen 3, which the answer has to name. */
 let offerId = '';
+/** This device was to read first and shows its code first instead, so the other one has to open screen 2. */
+let swapped = false;
 let link = parseReaderLink(location.href);
 /** The camera in use, and the one the user picked, which every later screen keeps. */
 let opened: OpenedCamera | undefined;
@@ -337,6 +339,7 @@ function begin(role: Role): number {
   startedAt = performance.now();
   attemptsMade += 1;
   offerId = '';
+  swapped = false;
   element('result').hidden = true;
   element<HTMLButtonElement>('again').disabled = true;
   record = {
@@ -401,7 +404,7 @@ async function screen3(): Promise<void> {
   const current = attempt;
   if (!record) return;
   readSettings();
-  record.times.pageLinkDone = elapsed();
+  if (!swapped) record.times.pageLinkDone = elapsed();
   clearCodes();
   setScreen(3);
   toCamera.disabled = true;
@@ -429,7 +432,10 @@ function showCodesAgain(): void {
   scanner.close();
   setScreen(3);
   toCamera.disabled = false;
-  say('このQRコードを相手のカメラに見せてください。相手が読み終わって画面⑤に変わったら、下のボタンを押して、こちらは画面④に進みます。');
+  const partner = swapped
+    ? '相手のデバイスを画面①に戻し、「このデバイスで画面②を開く」を押してもらってから、このQRコードを見せてください。'
+    : 'このQRコードを相手のカメラに見せてください。';
+  say(`${partner}相手が読み終わって画面⑤に変わったら、下のボタンを押して、こちらは画面④に進みます。`);
 }
 
 async function screen4(): Promise<void> {
@@ -470,6 +476,13 @@ toCamera.addEventListener('click', () => void screen4());
 element('back').addEventListener('click', () => {
   // Once everything is read, screen 6 is about to come.
   if (record?.times.codeRead === undefined) showCodesAgain();
+});
+element('swap').addEventListener('click', () => {
+  // Once everything is read, screen 5 is about to come.
+  if (record?.times.codeRead !== undefined) return;
+  begin('show');
+  swapped = true;
+  void screen3();
 });
 element('stop').addEventListener('click', () => finish('incomplete', 'もう一度試すには、画面①に戻ってください。', '利用者が中止'));
 element('again').addEventListener('click', () => {
