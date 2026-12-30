@@ -1,6 +1,6 @@
 import {createCheckedPeer} from './checked-peer.js';
 import {follow, keepInside, largestSide, type Panel, type Point, type Square} from './code-place.js';
-import {Chime, CONNECTED, readingNotes} from './chime.js';
+import {Chime, connectedNotes, readingNotes} from './chime.js';
 import {drawProgress, flash, vibrate} from './feedback.js';
 import {FaceHandshake} from './handshake.js';
 import type {CheckPeer} from './peer.js';
@@ -307,7 +307,7 @@ async function start(): Promise<void> {
         }, 1000);
       },
       onChime: (inMs) =>
-        void chime.play(CONNECTED, inMs).then((result) => {
+        void chime.play(connectedNotes(mine.role), inMs).then((result) => {
           mine.chime = result;
           render();
         }),

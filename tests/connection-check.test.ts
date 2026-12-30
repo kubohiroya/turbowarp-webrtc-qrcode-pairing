@@ -4,7 +4,7 @@ import {MessageCollector, type CodeRead} from '../connection-check/src/collect.j
 import {vibrate} from '../connection-check/src/feedback.js';
 import {parseReaderLink, readerLink} from '../connection-check/src/link.js';
 import {formatRecord, median, type CheckRecord} from '../connection-check/src/record.js';
-import {Chime, CONNECTED, readingNotes} from '../connection-check/src/chime.js';
+import {Chime, connectedNotes, readingNotes} from '../connection-check/src/chime.js';
 import {nextCamera, type OpenedCamera} from '../connection-check/src/scanner.js';
 import {countCandidates, decodeSignal, encodeSignal} from '../connection-check/src/signal.js';
 import {createPairingCodes, type PairingCodes} from '../src/qr/courier.js';
@@ -243,8 +243,11 @@ describe('chime', () => {
     expect(heard(20).at(-1)).toEqual(chord);
   });
 
-  it('rings the whole chord at once on both devices when connected', () => {
-    expect(CONNECTED.map(({pitch, at}) => [pitch, at])).toEqual(chord.map((pitch) => [pitch, 0]));
+  it('shares the chord between the two devices when connected, all of it at once', () => {
+    const [first, second] = [connectedNotes('show'), connectedNotes('read')];
+    expect(first.map(({pitch}) => pitch)).toEqual([chord[1], chord[3]]);
+    expect(second.map(({pitch}) => pitch)).toEqual([chord[0], chord[2]]);
+    expect([...first, ...second].every(({at}) => at === 0)).toBe(true);
   });
 
   it('gives up without an error when the browser keeps the page silent', async () => {
@@ -253,8 +256,8 @@ describe('chime', () => {
       public resume = (): Promise<void> => new Promise(() => undefined);
     }
     vi.stubGlobal('AudioContext', SilentContext);
-    expect(await new Chime().play(CONNECTED, 20)).toBe('音の許可がない');
+    expect(await new Chime().play(connectedNotes('show'), 20)).toBe('音の許可がない');
     vi.unstubAllGlobals();
-    expect(await new Chime().play(CONNECTED, 20)).toBe('使えない');
+    expect(await new Chime().play(connectedNotes('show'), 20)).toBe('使えない');
   });
 });
