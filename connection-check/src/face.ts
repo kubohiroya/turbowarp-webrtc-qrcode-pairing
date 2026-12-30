@@ -13,6 +13,8 @@ type Step = 'ready' | 'aligning' | 'exchanging' | 'done';
 const CONNECT_TIMEOUT_MS = 30_000;
 /** Narrower than this share of the picture, a code is hard to read. */
 const SMALL = 0.12;
+/** The code can be made smaller, for a camera that sees less than the other one, in percent. */
+const SIZE = {least: 30, most: 100, step: 10};
 
 const element = <T extends Element = HTMLElement>(id: string): T => document.getElementById(id) as unknown as T;
 const status = element('status');
@@ -40,6 +42,8 @@ let startedAt = 0;
 let attempt = 0;
 let attemptsMade = 0;
 let tooSmall = false;
+/** Kept from one attempt to the next, as the two devices stay the same. */
+let size = SIZE.most;
 
 const elapsed = (): number => (performance.now() - startedAt) / 1000;
 const page = (): string => location.href;
@@ -50,6 +54,15 @@ function setStep(step: Step, title: string, text: string): void {
   status.textContent = text;
   banner.hidden = true;
   window.scrollTo(0, 0);
+}
+
+function resize(change: number): void {
+  size = Math.min(SIZE.most, Math.max(SIZE.least, size + change));
+  code.style.setProperty('--size', String(size / 100));
+  element('percent').textContent = `${size}%`;
+  element<HTMLButtonElement>('smaller').disabled = size === SIZE.least;
+  element<HTMLButtonElement>('larger').disabled = size === SIZE.most;
+  if (record) record.codeSize = size;
 }
 
 function showBanner(text: string, failed = false): void {
@@ -134,10 +147,10 @@ function update(): void {
       lost
         ? '相手のQRコードが見えなくなりました。向かい合わせに戻すと、続きから始めます。'
         : tooSmall
-          ? '相手のQRコードが小さく映っています。2台をもう少し近づけてください。'
+          ? '相手のQRコードが小さく映っています。2台を近づけるか、相手の画面の「＋」で大きくしてください。'
           : other
             ? 'こちらは相手を読めました。この画面が相手のカメラに映るように、向きを合わせてください。'
-            : '2台を向かい合わせ、相手のQRコードが点線の枠に入るようにしてください。'
+            : '2台を向かい合わせ、相手のQRコードが点線の枠に入るようにしてください。はみ出すときは、相手の画面の「−」で小さくします。'
     );
     return;
   }
@@ -165,6 +178,7 @@ async function start(): Promise<void> {
     userAgent: navigator.userAgent,
     camera: '未使用',
     lost: 0,
+    codeSize: size,
     times: {},
     result: 'incomplete'
   };
@@ -314,6 +328,8 @@ async function turnCamera(): Promise<void> {
 
 element('start').addEventListener('click', () => void start());
 element('stop').addEventListener('click', () => finish('incomplete', 'もう一度試すには、下のボタンを押してください。', '利用者が中止'));
+element('smaller').addEventListener('click', () => resize(-SIZE.step));
+element('larger').addEventListener('click', () => resize(SIZE.step));
 turn.addEventListener('click', () => void turnCamera());
 network.addEventListener('input', render);
 note.addEventListener('input', render);

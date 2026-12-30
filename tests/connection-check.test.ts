@@ -136,6 +136,11 @@ describe('connection check: record', () => {
     expect(formatRecord(record, 'a|b', '')).toContain('| ネットワーク | a\\|b |');
   });
 
+  it('tells how large the codes were shown, where that can be changed', () => {
+    expect(formatRecord({...record, codeSize: 60}, '', '')).toContain('| QR の大きさ | 60% |');
+    expect(formatRecord(record, '', '')).toContain('| QR の大きさ | — |');
+  });
+
   it('takes the median', () => {
     expect(median([3, 1, 2])).toBe(2);
     expect(median([4, 1, 2, 3])).toBe(2.5);
