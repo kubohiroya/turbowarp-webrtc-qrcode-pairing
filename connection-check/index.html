@@ -17,18 +17,42 @@
     [hidden] { display: none !important; }
     textarea, input[type="text"] { box-sizing: border-box; width: 100%; }
     #status { font-size: 1.15rem; font-weight: 600; min-height: 1.6em; }
-    #stage { display: grid; gap: 1rem; grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr)); }
-    #code { aspect-ratio: 1; background: #fff; max-height: 80vh; }
+    #code { aspect-ratio: 1; background: #fff; margin: 0 auto; max-width: 70vh; max-width: 70svh; }
     #code svg, #code canvas { display: block; height: 100%; object-fit: contain; width: 100%; }
-    #code-count { margin: .25rem 0; text-align: center; }
-    video { background: #000; max-height: 80vh; width: 100%; }
+    #code-count { margin: .25rem 0; min-height: 1.6em; text-align: center; }
+    #camera { background: #000; display: block; height: 60vh; height: 60svh; object-fit: contain; width: 100%; }
+    /* The user's own side moves like a mirror, which makes it easier to aim. Reading is not affected. */
+    #camera.mirror { transform: scaleX(-1); }
+    #controls { align-items: center; display: flex; flex-wrap: wrap; gap: .5rem 1rem; }
+    #controls label { margin: 0; }
     body[data-step="running"] #setup, body:not([data-step="running"]) #running { display: none; }
-    body[data-step="setup"] #result { display: none; }
+    body:not([data-step="done"]) #result { display: none; }
+
+    /* Only what the current step needs is shown, so that it fits a phone's screen. */
+    #stage { display: grid; gap: .5rem 1rem; grid-template-columns: minmax(0, 1fr); }
+    [data-view="camera"] #code-panel, [data-view="camera"] #share,
+    [data-role="read"][data-view="code"] #camera, [data-role="read"][data-view="code"] #controls label,
+    [data-view="none"] :is(#code-panel, #camera, #share, #controls label),
+    body:not([data-role="show"]) #swap, [data-view="none"] #swap { display: none; }
+    @media (max-width: 43.99rem) {
+      body { padding: .5rem 1rem; }
+      [data-step="running"] :is(h1, #intro) { display: none; }
+      [data-step="running"] #status { margin: 0 0 .25rem; }
+      /* Codes are read while this device's own are shown, so the camera stays in sight. */
+      [data-role="show"][data-view="code"] #camera { height: 6rem; }
+    }
+    @media (min-width: 44rem) {
+      /* The showing side has room for both at once. */
+      #swap { display: none; }
+      [data-role="show"]:is([data-view="code"], [data-view="camera"]) #stage { grid-template-columns: 1fr 1fr; }
+      [data-role="show"][data-view="camera"] #code-panel { display: block; }
+      [data-role="show"][data-view="camera"] #share:not([hidden]) { display: block; }
+    }
   </style>
 </head>
 <body data-step="setup">
   <h1>2台の端末の接続確認</h1>
-  <p>同じ部屋の2台で、QR の読み取りから双方向の送受信までを試し、結果を記録します。両方の端末でこのページを開いてください。</p>
+  <p id="intro">同じ部屋の2台で、QR の読み取りから双方向の送受信までを試し、結果を記録します。両方の端末でこのページを開いてください。</p>
   <p id="status" role="status" aria-live="polite"></p>
 
   <section id="setup">
@@ -58,30 +82,31 @@
 
   <section id="running">
     <div id="stage">
-      <div>
+      <div id="code-panel">
         <div id="code"></div>
         <p id="code-count"></p>
-        <div id="share" hidden>
-          <p>
-            <button type="button" id="copy-code">QRコードをクリップボードにコピー</button>
-            <span id="copy-code-result" role="status" aria-live="polite"></span>
-          </p>
-          <p>このQRコードをあなたのスマートフォンのカメラで撮影をし、撮った写真を、もう1台のパソコンのカメラに見せることもできます</p>
-          <label id="sheet-option"><input type="checkbox" id="show-sheet"> 撮影用に、すべてのQRコードを並べて表示する</label>
-          <p>QRコードには接続情報が入っています。相手の端末以外には渡さないでください。</p>
-        </div>
       </div>
-      <div>
-        <video id="camera" playsinline muted></video>
+      <video id="camera" playsinline muted></video>
+      <div id="controls">
+        <button type="button" id="swap">相手の QR を読む</button>
         <label>カメラ
           <select id="facing">
             <option value="user" selected>画面側</option>
-            <option value="environment">背面（変えると最初からやり直し）</option>
+            <option value="environment">背面</option>
           </select>
         </label>
+        <button type="button" id="stop">やめる</button>
+      </div>
+      <div id="share" hidden>
+        <p>
+          <button type="button" id="copy-code">QRコードをクリップボードにコピー</button>
+          <span id="copy-code-result" role="status" aria-live="polite"></span>
+        </p>
+        <p>このQRコードをあなたのスマートフォンのカメラで撮影をし、撮った写真を、もう1台のパソコンのカメラに見せることもできます</p>
+        <label id="sheet-option"><input type="checkbox" id="show-sheet"> 撮影用に、すべてのQRコードを並べて表示する</label>
+        <p>QRコードには接続情報が入っています。相手の端末以外には渡さないでください。</p>
       </div>
     </div>
-    <p><button type="button" id="stop">やめる</button></p>
   </section>
 
   <section id="result">

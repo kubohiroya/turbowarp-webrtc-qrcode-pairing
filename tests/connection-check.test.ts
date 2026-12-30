@@ -93,6 +93,8 @@ describe('connection check: pairing code', () => {
 describe('connection check: record', () => {
   const record: CheckRecord = {
     startedAt: new Date(0),
+    attempt: 2,
+    secondsSinceOpened: 150.04,
     role: 'show',
     ice: 'lan',
     maxVersion: 15,
@@ -109,6 +111,14 @@ describe('connection check: record', () => {
     expect(text).toContain('| 結果 | 失敗: ICE failed |');
     expect(text).toContain('| 接続するまで | 12.3 秒 |');
     expect(text).toContain('| 相手からの送信 | 未確認 |');
+  });
+
+  it('separates the time before the first code from the time to collect the rest', () => {
+    const text = formatRecord({...record, times: {firstCodeRead: 10, codeRead: 48.8}}, '', '');
+    expect(text).toContain('| 開始 | ページを開いてから 150.0 秒後・2 回目 |');
+    expect(text).toContain('| 相手の QR の1枚目を読むまで | 10.0 秒 |');
+    expect(text).toContain('| 1枚目から読み終えるまでの時間 | 38.8 秒 |');
+    expect(formatRecord(record, '', '')).toContain('| 1枚目から読み終えるまでの時間 | — |');
   });
 
   it('keeps free text inside its table cell', () => {
