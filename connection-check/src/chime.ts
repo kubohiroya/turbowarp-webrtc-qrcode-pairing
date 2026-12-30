@@ -1,17 +1,17 @@
 import type {Role} from './record.js';
 
-const [DO, MI, SO, SI] = [523.25, 659.26, 783.99, 987.77];
+const [DO, MI, SO, HIGH_DO] = [523.25, 659.26, 783.99, 1046.5];
 const STEP_SECONDS = 0.28;
 /** The devices take turns up the chord, and then sound it together. High enough for a phone's speaker. */
 export const MELODY: readonly {readonly role: Role; readonly pitch: number; readonly step: number}[] = [
   {role: 'show', pitch: DO, step: 0},
   {role: 'read', pitch: MI, step: 1},
   {role: 'show', pitch: SO, step: 2},
-  {role: 'read', pitch: SI, step: 3},
+  {role: 'read', pitch: HIGH_DO, step: 3},
   {role: 'show', pitch: DO, step: 4},
   {role: 'show', pitch: SO, step: 4},
   {role: 'read', pitch: MI, step: 4},
-  {role: 'read', pitch: SI, step: 4}
+  {role: 'read', pitch: HIGH_DO, step: 4}
 ];
 /** Long enough for the word to reach the other device, too short to be felt as a delay. */
 export const LEAD_MS = 300;

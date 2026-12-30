@@ -222,7 +222,7 @@ describe('chime', () => {
   it('goes up in turns and ends with all four voices at once', () => {
     const alone = MELODY.filter(({step}) => step < 4);
     expect(alone.map(({role, step}) => [role, step])).toEqual([['show', 0], ['read', 1], ['show', 2], ['read', 3]]);
-    expect(alone.map(({pitch}) => pitch)).toEqual([523.25, 659.26, 783.99, 987.77]);
+    expect(alone.map(({pitch}) => pitch)).toEqual([523.25, 659.26, 783.99, 1046.5]);
     const voices = (notes: typeof MELODY): string[] => notes.map(({role, pitch}) => `${role} ${pitch}`).sort();
     expect(voices(MELODY.filter(({step}) => step === 4))).toEqual(voices(alone));
   });
