@@ -231,8 +231,6 @@ async function start(): Promise<void> {
     acceptAnswer: async (payload) => peer?.acceptAnswer(payload),
     show: ({svg}) => {
       const drawn = new DOMParser().parseFromString(svg, 'image/svg+xml');
-      // At the top, next to where most cameras are.
-      drawn.documentElement.setAttribute('preserveAspectRatio', 'xMidYMin meet');
       code.replaceChildren(document.importNode(drawn.documentElement, true));
     },
     onChange: () => {
