@@ -35,3 +35,17 @@ export function scene(showing: 'you' | 'they'): string {
     <g${showing === 'you' ? '' : ' transform="matrix(-1 0 0 1 364 0)"'}>${devices}</g>
     ${label(90, 'あなた', you)}${label(272, '相手', they)}</svg>`;
 }
+
+/** Two laptops seen from the side, their screens and cameras facing each other. */
+export function faceScene(): string {
+  // The left one; the right one is the same turned over.
+  const laptop = `
+    <path d="M112 40 262 22v64z" fill="#22c55e" opacity=".2"/>
+    <path d="M40 104h66l-8 7H34z" fill="#64748b"/>
+    <path d="M104 104 96 32l6-1 9 73z" fill="#1e293b"/>
+    <ellipse cx="103" cy="38" rx="3" ry="6" fill="#38bdf8" stroke="#0f172a" stroke-width="1.5"/>
+    <path d="m106 50 5 40" stroke="#22c55e" stroke-width="4"/>`;
+  return `<svg viewBox="0 12 364 116" role="img" aria-label="2台のノートPCの画面を向かい合わせる">
+    <g>${laptop}</g><g transform="matrix(-1 0 0 1 364 0)">${laptop}</g>
+    <text x="182" y="124" text-anchor="middle" font-size="13" font-weight="700" fill="currentColor">50cm ほど</text></svg>`;
+}

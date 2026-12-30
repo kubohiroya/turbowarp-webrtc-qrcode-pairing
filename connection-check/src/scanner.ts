@@ -9,6 +9,18 @@ const MAX_EDGE = 1280;
 
 export type CameraChoice = {facingMode: 'user' | 'environment'} | {deviceId: {exact: string}};
 
+export interface Point {
+  readonly x: number;
+  readonly y: number;
+}
+
+/** A code with its corners, in pixels of a picture of the given size. */
+export interface SeenCode extends CodeRead {
+  readonly corners: readonly Point[];
+  readonly width: number;
+  readonly height: number;
+}
+
 export interface OpenedCamera {
   /** Phones and tablets tell which way a camera faces; computers usually do not. */
   readonly facingMode: string | undefined;
@@ -71,7 +83,7 @@ export class CameraScanner {
   }
 
   /** Reads codes until `onRead` returns true, or scanning is stopped. */
-  public async scan(onRead: (read: CodeRead) => Promise<boolean>): Promise<void> {
+  public async scan(onRead: (read: SeenCode) => Promise<boolean>): Promise<void> {
     const generation = ++this.generation;
     while (generation === this.generation) {
       const image = this.grab();
@@ -79,7 +91,18 @@ export class CameraScanner {
         const results = await readBarcodes(image, {formats: ['QRCode'], maxNumberOfSymbols: 16});
         for (const result of results) {
           if (generation !== this.generation) return;
-          if (result.isValid && (await onRead(result))) return;
+          if (!result.isValid) continue;
+          const {topLeft, topRight, bottomRight, bottomLeft} = result.position;
+          const seen: SeenCode = {
+            bytes: result.bytes,
+            sequenceIndex: result.sequenceIndex,
+            sequenceSize: result.sequenceSize,
+            sequenceId: result.sequenceId,
+            corners: [topLeft, topRight, bottomRight, bottomLeft],
+            width: image.width,
+            height: image.height
+          };
+          if (await onRead(seen)) return;
         }
       }
       await new Promise((resolve) => setTimeout(resolve, POLL_MS));
