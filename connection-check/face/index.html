@@ -1,11 +1,11 @@
 <!doctype html>
-<html lang="ja">
+<html lang="en">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="color-scheme" content="light dark">
   <meta name="robots" content="noindex">
-  <title>前面カメラ向かい合わせモード</title>
+  <title data-text="faceMode"></title>
   <style>
     :root { font-family: system-ui, sans-serif; line-height: 1.45; }
     body { margin: 0; }
@@ -73,6 +73,7 @@
     #start, #go { flex: 1 1 100%; }
     button.main:disabled { background: #94a3b8; }
     /* Without a mouse there is most likely no keyboard either. The key works all the same. */
+    :lang(en) #key { margin-left: .3em; }
     @media (hover: none) { #key { display: none; } }
     #banner { background: #15803d; border-radius: .5rem; color: #fff; font-size: 2rem; font-weight: 700; line-height: 1.3; padding: .5rem 1rem; text-align: center; }
     #banner.failed { background: #b91c1c; }
@@ -90,10 +91,10 @@
   <div id="facing" data-on="aligning exchanging">
     <div id="panel">
       <div id="code"></div>
-      <div id="size" role="group" aria-label="QRコードの大きさ">
-        <button type="button" id="smaller" aria-label="小さく">−</button>
+      <div id="size" role="group" data-label="codeSize">
+        <button type="button" id="smaller" data-label="smaller">−</button>
         <output id="percent">100%</output>
-        <button type="button" id="larger" aria-label="大きく" disabled>＋</button>
+        <button type="button" id="larger" data-label="larger" disabled>＋</button>
       </div>
       <div id="view"><video id="camera" playsinline muted></video><svg id="outline" aria-hidden="true"></svg><button type="button" id="turn" data-on="aligning" hidden><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M10.5 12.5h2l1.25-1.5h4.5l1.25 1.5h2a1 1 0 0 1 1 1v6a1 1 0 0 1-1 1h-11a1 1 0 0 1-1-1v-6a1 1 0 0 1 1-1z"/><circle cx="16" cy="16.25" r="1.9"/><path d="M3.5 11A13.5 13.5 0 0 1 28 8M28.5 3.5V8H24M28.5 21A13.5 13.5 0 0 1 4 24M3.5 28.5V24H8"/></svg></button></div>
     </div>
@@ -103,38 +104,38 @@
   <p id="banner" role="status" aria-live="assertive" hidden></p>
   <p id="status" role="status" aria-live="polite"></p>
   <ul id="seen" data-on="aligning">
-    <li id="i-see">相手のQRコードを読めた</li>
-    <li id="they-see">相手がこちらを読めた</li>
+    <li id="i-see" data-text="iSee"></li>
+    <li id="they-see" data-text="theySee"></li>
   </ul>
   <div id="progress" data-on="exchanging" aria-hidden="true"></div>
   <div id="buttons">
-    <p id="camera-on" data-on="exchanging">カメラ使用中（映像は表示も保存も送信もしません）</p>
-    <button type="button" class="main" id="start" data-on="ready">はじめる</button>
-    <button type="button" class="main" id="go" data-on="aligning" disabled>接続を開始<span id="key">（スペースを押す）</span></button>
+    <p id="camera-on" data-on="exchanging" data-text="cameraInUse"></p>
+    <button type="button" class="main" id="start" data-on="ready" data-text="start"></button>
+    <button type="button" class="main" id="go" data-on="aligning" disabled><span data-text="connectNow"></span><span id="key" data-text="pressSpace"></span></button>
   </div>
   <details data-on="ready">
-    <summary>設定</summary>
-    <label>QRコードの細かさ
+    <summary data-text="settings"></summary>
+    <label><span data-text="detail"></span>
       <select id="max-version">
-        <option value="6">とても粗い（version 6 まで・枚数は多い）</option>
-        <option value="10" selected>粗い（version 10 まで）</option>
-        <option value="15">標準（version 15 まで）</option>
+        <option value="6" data-text="detail6"></option>
+        <option value="10" selected data-text="detail10"></option>
+        <option value="15" data-text="detail15"></option>
       </select>
     </label>
   </details>
   <section id="result" data-on="done">
-    <h2>記録</h2>
-    <label>ネットワーク（例: 学校の Wi-Fi、スマートフォンのテザリング）
+    <h2 data-text="recordTitle"></h2>
+    <label><span data-text="networkField"></span>
       <input type="text" id="network" autocomplete="off">
     </label>
-    <label>備考（端末の機種、2台の距離、読み取りにくさなど）
+    <label><span data-text="noteFieldFace"></span>
       <textarea id="note" rows="2"></textarea>
     </label>
-    <label>結果
+    <label><span data-text="recordResult"></span>
       <textarea id="record" rows="12" readonly></textarea>
     </label>
-    <p><button type="button" id="copy">記録をコピー</button> <span id="copy-result" role="status" aria-live="polite"></span></p>
-    <p>記録に IP アドレスと接続情報は含みません。自動で送信もしません。</p>
+    <p><button type="button" id="copy" data-text="copyRecord"></button> <span id="copy-result" role="status" aria-live="polite"></span></p>
+    <p data-text="recordIsPrivate"></p>
   </section>
   <div id="flash" aria-hidden="true"></div>
 </main>

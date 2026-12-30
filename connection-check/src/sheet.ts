@@ -1,4 +1,5 @@
 import type {StructuredAppendSymbol} from '@kubohiroya/qrcode-structured-append';
+import {messages} from './i18n.js';
 
 const QUIET_MODULES = 4;
 const MODULE_PIXELS = 6;
@@ -12,7 +13,7 @@ export function drawSheet(symbols: readonly StructuredAppendSymbol[]): HTMLCanva
   canvas.width = columns * cell;
   canvas.height = rows * cell;
   const context = canvas.getContext('2d');
-  if (!context) throw new Error('QR の画像を作れませんでした。');
+  if (!context) throw new Error(messages.errPicture);
   context.fillStyle = '#fff';
   context.fillRect(0, 0, canvas.width, canvas.height);
   context.fillStyle = '#000';
@@ -32,7 +33,7 @@ export function drawSheet(symbols: readonly StructuredAppendSymbol[]): HTMLCanva
 export async function copySheet(sheet: HTMLCanvasElement): Promise<void> {
   // Safari allows the write only if it starts in the click itself, so the image is passed as a promise.
   const image = new Promise<Blob>((resolve, reject) => {
-    sheet.toBlob((blob) => (blob ? resolve(blob) : reject(new Error('QR の画像を作れませんでした。'))), 'image/png');
+    sheet.toBlob((blob) => (blob ? resolve(blob) : reject(new Error(messages.errPicture))), 'image/png');
   });
   await navigator.clipboard.write([new ClipboardItem({'image/png': image})]);
 }

@@ -3,11 +3,14 @@ import {createStructuredAppend} from '@kubohiroya/qrcode-structured-append';
 import {MessageCollector, type CodeRead} from '../connection-check/src/collect.js';
 import {vibrate} from '../connection-check/src/feedback.js';
 import {parseReaderLink, readerLink} from '../connection-check/src/link.js';
-import {formatRecord, median, type CheckRecord} from '../connection-check/src/record.js';
+import {formatRecord as format, median, type CheckRecord} from '../connection-check/src/record.js';
 import {Chime, connectedNotes, readingNotes} from '../connection-check/src/chime.js';
 import {nextCamera, type OpenedCamera} from '../connection-check/src/scanner.js';
 import {countCandidates, decodeSignal, encodeSignal} from '../connection-check/src/signal.js';
 import {createPairingCodes, type PairingCodes} from '../src/qr/courier.js';
+import {ja} from '../connection-check/src/messages-ja.js';
+
+const formatRecord = (record: CheckRecord, network: string, note: string): string => format(record, network, note, ja);
 
 const reads = (codes: PairingCodes): CodeRead[] =>
   codes.symbols.map((symbol) => ({
@@ -182,14 +185,14 @@ describe('telling the user that codes were read', () => {
         return true;
       }
     };
-    expect(vibrate(false, device)).toBe('受け付けられた');
-    expect(vibrate(true, device)).toBe('受け付けられた');
+    expect(vibrate(false, device)).toBe('accepted');
+    expect(vibrate(true, device)).toBe('accepted');
     expect(patterns[1]).toBeGreaterThan(patterns[0]! * 5);
   });
 
   it('tells a browser without vibration from one that refuses it', () => {
-    expect(vibrate(true, {})).toBe('使えない');
-    expect(vibrate(true, {vibrate: () => false})).toBe('断られた');
+    expect(vibrate(true, {})).toBe('unsupported');
+    expect(vibrate(true, {vibrate: () => false})).toBe('refused');
   });
 });
 
@@ -256,8 +259,8 @@ describe('chime', () => {
       public resume = (): Promise<void> => new Promise(() => undefined);
     }
     vi.stubGlobal('AudioContext', SilentContext);
-    expect(await new Chime().play(connectedNotes('show'), 20)).toBe('音の許可がない');
+    expect(await new Chime().play(connectedNotes('show'), 20)).toBe('silenced');
     vi.unstubAllGlobals();
-    expect(await new Chime().play(connectedNotes('show'), 20)).toBe('使えない');
+    expect(await new Chime().play(connectedNotes('show'), 20)).toBe('unsupported');
   });
 });

@@ -1,3 +1,5 @@
+import {messages} from './i18n.js';
+
 /**
  * The pairing code this page carries: the same shape as turbowarp-webrtc's, so
  * that the QR codes are as large as the ones the extensions really use.
@@ -16,7 +18,7 @@ export function decodeSignal(code: string, kind: SignalKind): RTCSessionDescript
   };
   const {type, sdp} = parsed.description ?? {};
   if (parsed.version !== 1 || type !== kind || typeof sdp !== 'string') {
-    throw new Error('接続情報の形式が違います。');
+    throw new Error(messages.errSignal);
   }
   return {type: kind, sdp};
 }

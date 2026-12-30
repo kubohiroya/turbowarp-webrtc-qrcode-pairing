@@ -1,5 +1,6 @@
 import {decodeSignal, encodeSignal} from './signal.js';
 import {median, type SpeedResult} from './record.js';
+import {messages} from './i18n.js';
 
 const PINGS = 30;
 const BULK_BYTES = 4 * 1024 * 1024;
@@ -147,7 +148,7 @@ export class CheckPeer {
     });
     this.gatheringCompleted = this.connection.iceGatheringState === 'complete';
     const description = this.connection.localDescription;
-    if (!description) throw new Error('接続情報を作れませんでした。');
+    if (!description) throw new Error(messages.errNoDescription);
     return encodeSignal({type: description.type, sdp: description.sdp});
   }
 
@@ -193,7 +194,7 @@ export class CheckPeer {
   }
 
   private requireChannel(): RTCDataChannel {
-    if (!this.channel) throw new Error('まだ接続していません。');
+    if (!this.channel) throw new Error(messages.errNoChannel);
     return this.channel;
   }
 

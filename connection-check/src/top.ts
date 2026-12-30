@@ -1,5 +1,8 @@
 import {createStructuredAppend} from '@kubohiroya/qrcode-structured-append';
+import {translatePage} from './i18n.js';
 import {faceScene, scene} from './scene.js';
+
+translatePage();
 
 for (const [id, picture] of [['rear-scene', scene('you')], ['face-scene', faceScene()]] as const) {
   const place = document.getElementById(id);

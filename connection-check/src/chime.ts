@@ -35,7 +35,7 @@ export const LEAD_MS = 300;
 /** Overtone and its share of the loudness: a sine wave alone sounds like a test tone, not a bell. */
 const PARTIALS = [[1, 0.18], [2, 0.045], [3, 0.02]] as const;
 
-export type ChimeResult = '鳴らした' | '音の許可がない' | '使えない';
+export type ChimeResult = 'rung' | 'silenced' | 'unsupported';
 
 /** Draws the notes into the context, starting at the given time of its clock. */
 export function ring(context: BaseAudioContext, output: AudioNode, notes: readonly Note[], start: number): void {
@@ -77,20 +77,20 @@ export class Chime {
 
   public async play(notes: readonly Note[], inMs = 0): Promise<ChimeResult> {
     const due = performance.now() + inMs;
-    if (typeof AudioContext === 'undefined') return '使えない';
+    if (typeof AudioContext === 'undefined') return 'unsupported';
     this.unlock();
     const context = this.context;
-    if (!context) return '使えない';
+    if (!context) return 'unsupported';
     // A refused request to start stays open for ever.
     const patience = Math.max(due, performance.now() + 50);
     while (!this.ready && performance.now() < patience) await new Promise((resolve) => setTimeout(resolve, 10));
-    if (!this.ready) return '音の許可がない';
+    if (!this.ready) return 'silenced';
     const latency = context.outputLatency || context.baseLatency || 0;
     const start = context.currentTime + Math.max(0, (due - performance.now()) / 1000 - latency);
     this.last?.gain.setTargetAtTime(0, start, 0.03);
     this.last = context.createGain();
     this.last.connect(context.destination);
     ring(context, this.last, notes, start);
-    return '鳴らした';
+    return 'rung';
   }
 }
