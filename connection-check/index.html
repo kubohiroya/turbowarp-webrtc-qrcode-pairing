@@ -16,6 +16,7 @@
     button { min-height: 3rem; padding: .5rem 1.25rem; }
     button.main { background: #1d4ed8; border: 0; border-radius: .5rem; color: #fff; font-weight: 700; }
     button.link { background: none; border: 0; color: inherit; min-height: 2.5rem; padding: 0; text-decoration: underline; }
+    .to { display: inline-block; }
     select { max-width: 100%; }
     label { display: block; margin: .5rem 0; }
     [hidden] { display: none !important; }
@@ -32,7 +33,7 @@
     [data-screen="1"] #code-count { font-size: .8rem; font-weight: 400; }
     /* A coarse code, still easy to read when small, so that the button stays in sight. */
     [data-screen="1"] #code { min-height: 11rem; }
-    @media (max-width: 30rem) { h1 { font-size: 1.1rem; } #status { font-size: 1rem; } }
+    @media (max-width: 30rem) { h1 { font-size: 1.1rem; } #status { font-size: 1rem; } #buttons button:not(.main) { padding-inline: .75rem; } }
     #banner { background: #15803d; border-radius: .5rem; color: #fff; font-size: 2rem; font-weight: 700; line-height: 1.3; padding: .5rem 1rem; text-align: center; }
     #banner.failed { background: #b91c1c; }
     #flash { border: 1.25rem solid #22c55e; inset: 0; opacity: 0; pointer-events: none; position: fixed; z-index: 1; }
@@ -63,11 +64,12 @@
   <p id="sound" data-on="2 5">画面に一度触れると、音が鳴るようになります。</p>
   <div id="view" data-on="2 4"><video id="camera" playsinline muted></video></div>
   <div id="buttons">
-    <button type="button" class="main" id="next" data-on="1">相手が画面②を表示したら次へ</button>
-    <button type="button" class="main" id="to-camera" data-on="3" disabled>QRコード表示を終了してカメラを起動</button>
+    <button type="button" class="main" id="next" data-on="1">相手が画面②を表示したら次へ<span class="to">（画面③を開く）</span></button>
+    <button type="button" class="main" id="to-camera" data-on="3" disabled>QRコード表示を終了してカメラを起動<span class="to">（画面④を開く）</span></button>
     <button type="button" id="turn" data-on="2 4" hidden></button>
     <button type="button" id="back" data-on="4">画面③に戻る</button>
     <button type="button" id="stop" data-on="2 3 4 5">やめる</button>
+    <button type="button" id="swap" data-on="2">役割を交代<span class="to">（画面③を開く）</span></button>
     <button type="button" class="main" id="again" data-on="6 7" disabled>画面①に戻る</button>
   </div>
 
@@ -83,6 +85,7 @@
   </details>
 
   <button type="button" class="link" id="read" data-on="1">このデバイスで画面②を開く（カメラアプリで読めないとき）</button>
+  <p data-on="1"><a href="./face/">前面カメラの2台を向かい合わせてつなぐ</a></p>
   <details data-on="1">
     <summary>条件を変える</summary>
     <label>QR の細かさ

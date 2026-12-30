@@ -1,11 +1,12 @@
-import {Chime, CONNECTED, LEAD_MS, readingNotes} from './chime.js';
+import {createCheckedPeer} from './checked-peer.js';
+import {Chime, CONNECTED, readingNotes} from './chime.js';
 import {createStructuredAppend} from '@kubohiroya/qrcode-structured-append';
 import {createPairingCodes} from '../../src/qr/courier.js';
 import type {PairingMessage, QrMessageKind} from '../../src/qr/message.js';
 import {MessageCollector} from './collect.js';
 import {drawProgress, flash, vibrate} from './feedback.js';
 import {parseReaderLink, readerLink} from './link.js';
-import {CheckPeer} from './peer.js';
+import type {CheckPeer} from './peer.js';
 import {formatRecord, type CheckRecord, type Role} from './record.js';
 import {CameraScanner, nextCamera, type CameraChoice, type OpenedCamera} from './scanner.js';
 import {scene} from './scene.js';
@@ -64,6 +65,8 @@ let attempt = 0;
 let attemptsMade = 0;
 /** The message ID of the code on screen 3, which the answer has to name. */
 let offerId = '';
+/** This device was to read first and shows its code first instead, so the other one has to open screen 2. */
+let swapped = false;
 let link = parseReaderLink(location.href);
 /** The camera in use, and the one the user picked, which every later screen keeps. */
 let opened: OpenedCamera | undefined;
@@ -302,33 +305,13 @@ function playChime(inMs: number): void {
 }
 
 function createPeer(role: Role, current: number): CheckPeer {
-  let measured = false;
-  const measure = async (): Promise<void> => {
-    if (measured || !record || !peer) return;
-    measured = true;
-    record.sent = await peer.measure();
-    complete();
-  };
-  const complete = (): void => {
-    if (current !== attempt || !record?.sent || !record.peerSent) return;
-    record.times.finished = elapsed();
-    // One device gives the word, so that both ring at the same moment.
-    if (role === 'show') {
-      peer?.announceChime(LEAD_MS);
-      playChime(LEAD_MS);
-    }
-    // Leave time for the last message to reach the other device before closing.
-    say('送受信を確認しました。');
-    setTimeout(() => {
-      if (current === attempt) finish('connected', '接続と、双方向の送受信に成功しました。');
-    }, 1000);
-  };
-  return new CheckPeer(record?.ice ?? 'lan', {
+  if (!record) throw new Error('記録がありません。');
+  return createCheckedPeer({
+    record,
+    elapsed,
+    current: () => current === attempt,
     onOpen: () => {
-      if (current !== attempt || !record) return;
       clearTimeout(connectTimer);
-      record.result = 'connected';
-      record.times.connected = elapsed();
       scanner.close();
       if (role === 'read') {
         // The first sign on this side that its own codes were read.
@@ -336,32 +319,17 @@ function createPeer(role: Role, current: number): CheckPeer {
         signal(true);
         showConnected(7);
       } else if (document.body.dataset['screen'] === '6') showConnected(6);
-      void peer?.selectedPair().then((pair) => {
-        if (pair && record) record.selectedPair = pair;
-        render();
-      });
-      // One side at a time, so that the two measurements do not slow each other.
-      if (role === 'show') void measure().catch(fail);
     },
-    onHello: (userAgent) => {
-      if (record) record.peerUserAgent = userAgent;
-      render();
+    onMeasured: () => {
+      say('送受信を確認しました。');
+      setTimeout(() => {
+        if (current === attempt) finish('connected', '接続と、双方向の送受信に成功しました。');
+      }, 1000);
     },
-    onPeerResult: (speed) => {
-      if (current !== attempt || !record) return;
-      record.peerSent = speed;
-      if (role === 'read') void measure().catch(fail);
-      complete();
-    },
-    onChime: (inMs) => {
-      if (current === attempt) playChime(inMs);
-    },
-    onState: (state) => {
-      if (current !== attempt || !record) return;
-      if (state === 'failed') fail(new Error('端末同士の通信がつながりませんでした（ICE failed）。'));
-      else if ((state === 'disconnected' || state === 'closed') && record.times.connected !== undefined && !record.times.finished) {
-        fail(new Error('送受信の確認中に接続が切れました。'));
-      }
+    onChime: playChime,
+    onUpdate: render,
+    onFail: (error) => {
+      if (current === attempt) fail(error);
     }
   });
 }
@@ -371,6 +339,7 @@ function begin(role: Role): number {
   startedAt = performance.now();
   attemptsMade += 1;
   offerId = '';
+  swapped = false;
   element('result').hidden = true;
   element<HTMLButtonElement>('again').disabled = true;
   record = {
@@ -435,7 +404,7 @@ async function screen3(): Promise<void> {
   const current = attempt;
   if (!record) return;
   readSettings();
-  record.times.pageLinkDone = elapsed();
+  if (!swapped) record.times.pageLinkDone = elapsed();
   clearCodes();
   setScreen(3);
   toCamera.disabled = true;
@@ -463,7 +432,10 @@ function showCodesAgain(): void {
   scanner.close();
   setScreen(3);
   toCamera.disabled = false;
-  say('このQRコードを相手のカメラに見せてください。相手が読み終わって画面⑤に変わったら、下のボタンを押して、こちらは画面④に進みます。');
+  const partner = swapped
+    ? '相手のデバイスを画面①に戻し、「このデバイスで画面②を開く」を押してもらってから、このQRコードを見せてください。'
+    : 'このQRコードを相手のカメラに見せてください。';
+  say(`${partner}相手が読み終わって画面⑤に変わったら、下のボタンを押して、こちらは画面④に進みます。`);
 }
 
 async function screen4(): Promise<void> {
@@ -504,6 +476,13 @@ toCamera.addEventListener('click', () => void screen4());
 element('back').addEventListener('click', () => {
   // Once everything is read, screen 6 is about to come.
   if (record?.times.codeRead === undefined) showCodesAgain();
+});
+element('swap').addEventListener('click', () => {
+  // Once everything is read, screen 5 is about to come.
+  if (record?.times.codeRead !== undefined) return;
+  begin('show');
+  swapped = true;
+  void screen3();
 });
 element('stop').addEventListener('click', () => finish('incomplete', 'もう一度試すには、画面①に戻ってください。', '利用者が中止'));
 element('again').addEventListener('click', () => {

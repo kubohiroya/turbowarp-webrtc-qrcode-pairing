@@ -16,7 +16,9 @@ export interface CheckRecord {
   readonly secondsSinceOpened: number;
   /** The page was opened from the other device's QR code. */
   readonly openedByLink: boolean;
-  readonly role: Role;
+  /** The devices faced each other and did the rest by themselves. */
+  readonly face?: boolean;
+  role: Role;
   readonly ice: 'lan' | 'stun';
   readonly maxVersion: number;
   readonly cameraBeforeCode: boolean;
@@ -35,6 +37,7 @@ export interface CheckRecord {
   readonly times: {
     pageLinkDone?: number;
     cameraReady?: number;
+    aligned?: number;
     codeShown?: number;
     codeHidden?: number;
     firstCodeRead?: number;
@@ -42,6 +45,8 @@ export interface CheckRecord {
     connected?: number;
     finished?: number;
   };
+  /** How often the devices lost sight of each other after they were aligned. */
+  lost?: number;
   selectedPair?: string;
   sent?: SpeedResult;
   peerSent?: SpeedResult;
@@ -66,6 +71,7 @@ export function formatRecord(record: CheckRecord, network: string, note: string)
     ['日時', record.startedAt.toISOString()],
     ['開始', `ページを開いてから ${record.secondsSinceOpened.toFixed(1)} 秒後・${record.attempt} 回目${record.openedByLink ? '（相手の QR から開いた）' : ''}`],
     ['結果', results[record.result] + (record.error ? `: ${record.error}` : '')],
+    ['方式', record.face ? '向かい合わせ' : '順番に撮影'],
     ['この端末の役割', record.role === 'show' ? '先に見せる側' : '先に読む側'],
     ['この端末', record.userAgent],
     ['相手の端末', record.peerUserAgent ?? '—'],
@@ -85,6 +91,8 @@ export function formatRecord(record: CheckRecord, network: string, note: string)
     ['使われた経路', record.selectedPair ?? '—'],
     ['ページを開く QR から進むまで', seconds(record.times.pageLinkDone)],
     ['カメラが映るまで', seconds(record.times.cameraReady)],
+    ['位置が合うまで', seconds(record.times.aligned)],
+    ['位置がずれた回数', record.lost === undefined ? '—' : String(record.lost)],
     ['QR を表示するまで', seconds(record.times.codeShown)],
     ['QR の表示を終えるまで', seconds(record.times.codeHidden)],
     ['相手の QR の1枚目を読むまで', seconds(record.times.firstCodeRead)],

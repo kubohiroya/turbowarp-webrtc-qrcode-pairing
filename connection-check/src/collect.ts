@@ -19,7 +19,9 @@ export class MessageCollector {
 
   public constructor(
     private readonly kind: QrMessageKind,
-    private readonly replyTo = ''
+    private readonly replyTo = '',
+    /** Where every device has its own ID, only codes from and to these belong here. */
+    private readonly peers?: {readonly from: string; readonly to: string}
   ) {}
 
   public get progress(): {received: number; required: number; missing: readonly number[]} {
@@ -28,6 +30,11 @@ export class MessageCollector {
       required: this.assembler.requiredCount(),
       missing: this.assembler.missingParts()
     };
+  }
+
+  /** Whether the codes so far already tell that this is the message waited for. */
+  public get verified(): boolean {
+    return this.assembler.header() !== undefined;
   }
 
   /** Returns the message once every code of it has been read. */
@@ -47,7 +54,9 @@ export class MessageCollector {
         this.assembler.add(part);
       }
       const header = this.assembler.header();
-      if (header && (header.kind !== this.kind || header.replyTo !== this.replyTo)) {
+      const other =
+        header && this.peers && (header.senderPeerId !== this.peers.from || header.targetPeerId !== this.peers.to);
+      if (header && (other || header.kind !== this.kind || header.replyTo !== this.replyTo)) {
         this.assembler.clear();
         return undefined;
       }
