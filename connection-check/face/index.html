@@ -20,7 +20,8 @@
     [hidden] { display: none !important; }
     #scene svg { display: block; margin: 0 auto; max-height: 14rem; max-width: 100%; }
     /* The code comes first: the camera of a laptop or tablet is usually above the screen. */
-    #facing { flex: 1 1 0; gap: .75rem; min-height: 20rem; }
+    /* The browser's own notice that the camera is in use can lie over the top of the page. */
+    #facing { flex: 1 1 0; gap: .75rem; margin-top: 32px; min-height: 20rem; }
     #code, #view { flex: 1 1 0; position: relative; }
     #code { background: #fff; }
     #code svg { height: 100%; inset: 0; position: absolute; width: 100%; }
