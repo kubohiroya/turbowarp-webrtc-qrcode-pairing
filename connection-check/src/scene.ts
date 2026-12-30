@@ -4,7 +4,7 @@
  */
 export function scene(showing: 'you' | 'they'): string {
   const person = (x: number, color: string): string =>
-    `<g fill="${color}"><circle cx="${x}" cy="34" r="14"/><path d="M${x - 24} 104v-22a24 24 0 0 1 48 0v22z"/></g>`;
+    `<g fill="${color}"><circle cx="${x}" cy="42" r="14"/><path d="M${x - 24} 104v-22a24 24 0 0 1 48 0v22z"/></g>`;
   const code = (x: number, y: number, unit: number): string =>
     [[0, 0], [5, 0], [0, 5]]
       .map(
@@ -30,7 +30,7 @@ export function scene(showing: 'you' | 'they'): string {
   const label = (x: number, name: string, action: string): string =>
     `<text x="${x}" y="122" text-anchor="middle" font-size="13" font-weight="700" fill="currentColor">${name}：${action}</text>`;
   const [you, they] = showing === 'you' ? ['QRコードを見せる', 'カメラで撮影'] : ['カメラで撮影', 'QRコードを見せる'];
-  return `<svg viewBox="0 0 364 128" role="img" aria-label="あなたが${you}、相手が${they}">
+  return `<svg viewBox="0 22 364 106" role="img" aria-label="あなたが${you}、相手が${they}">
     ${person(40, '#2563eb')}${person(324, '#ea580c')}
     <g${showing === 'you' ? '' : ' transform="matrix(-1 0 0 1 364 0)"'}>${devices}</g>
     ${label(90, 'あなた', you)}${label(272, '相手', they)}</svg>`;
