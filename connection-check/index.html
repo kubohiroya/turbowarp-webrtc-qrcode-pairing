@@ -8,19 +8,27 @@
   <style>
     :root { color-scheme: light dark; font-family: system-ui, sans-serif; line-height: 1.5; }
     body { margin: 0; }
-    main { box-sizing: border-box; margin: 0 auto; max-width: 64rem; padding: 1rem; }
+    main { box-sizing: border-box; display: grid; gap: 1rem; margin: 0 auto; max-width: 74rem; padding: .5rem 1rem; }
     h1 { font-size: 1.4rem; line-height: 1.35; margin: 0; }
-    main > p { margin: .25rem 0 1rem; }
+    header p { margin: .25rem 0 0; }
+    #share { font-weight: 600; margin: 0; text-align: center; }
+    #share-code { background: #fff; display: block; height: 12rem; margin: .25rem auto 0; width: 12rem; }
+    #share-code svg { display: block; height: 100%; width: 100%; }
     #modes { display: grid; gap: 1rem; }
     /* Side by side, the same row of both modes stands at the same height. */
     @media (min-width: 44rem) {
+      main { grid-template-columns: 1fr auto; row-gap: .75rem; }
+      header { align-self: center; }
+      #share { grid-area: 1 / 2; }
+      #share-code { height: 8rem; width: 8rem; }
+      #modes { grid-column: 1 / -1; }
       #modes { grid-template: repeat(7, auto) / 1fr 1fr; row-gap: 0; }
       .mode { grid-row: span 7; grid-template-rows: subgrid; }
     }
-    .mode { border: 2px solid #94a3b8; border-radius: .75rem; display: grid; padding: 1rem; }
+    .mode { border: 2px solid #94a3b8; border-radius: .75rem; display: grid; padding: .75rem 1rem; }
     .mode h2 { font-size: 1.2rem; line-height: 1.35; margin: 0 0 .5rem; text-align: center; }
     .scene { padding-bottom: .5rem; }
-    .scene svg { display: block; margin: 0 auto; max-height: 9rem; max-width: 100%; }
+    .scene svg { display: block; margin: 0 auto; max-height: 7.5rem; max-width: 100%; }
     .mode dl, .mode dl > div { display: contents; }
     .mode .row { border-top: 1px solid #94a3b8; display: block; padding: .5rem 0; }
     .mode dt { font-size: .85rem; opacity: .75; }
@@ -30,8 +38,10 @@
 </head>
 <body>
 <main>
+  <header>
   <h1>2台の端末の接続確認</h1>
   <p>2台の端末が、QRコードを読み合うだけで直接つながるかを確かめます。次の2つのつなぎ方から、どちらかを選んでください。</p>
+  </header>
   <div id="modes">
     <section class="mode" aria-labelledby="rear">
       <h2 id="rear">背面カメラ併用モード</h2>
@@ -56,6 +66,10 @@
       <a href="./face/">前面カメラ向かい合わせモードを開く</a>
     </section>
   </div>
+  <figure id="share">
+    <figcaption>このページを他のデバイスで開く</figcaption>
+    <div id="share-code" role="img" aria-label="このページのアドレスのQRコード"></div>
+  </figure>
 </main>
   <script type="module" src="./src/top.ts"></script>
 </body>
