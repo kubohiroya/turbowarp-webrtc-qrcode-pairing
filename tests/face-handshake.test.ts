@@ -1,5 +1,5 @@
 import {describe, expect, it} from 'vitest';
-import {formatStatus, parseStatus} from '../connection-check/src/face-status.js';
+import {formatStatus, parseStatus, SIGHT} from '../connection-check/src/face-status.js';
 import {FaceHandshake, type FaceOptions, type Shown} from '../connection-check/src/handshake.js';
 
 const PAGE = 'https://example.org/check/face/index.html';
@@ -62,16 +62,16 @@ const pair = (): {time: {now: number}; a: Device; b: Device} => {
 
 describe('status between two devices', () => {
   it('is the address of the page until the other device is known, and short after that', () => {
-    const alone = formatStatus({from: 'AAAAAAAA', to: '', got: 0}, `${PAGE}?v=2#OLD`);
+    const alone = formatStatus({from: 'AAAAAAAA', to: '', got: 0, sight: SIGHT.none}, `${PAGE}?v=2#OLD`);
     expect(alone).toBe('https://example.org/check/face/#AAAAAAAA');
     for (const page of [PAGE, 'https://example.org/check/face/']) {
-      expect(parseStatus(alone, page)).toEqual({from: 'AAAAAAAA', to: '', got: 0});
+      expect(parseStatus(alone, page)).toEqual({from: 'AAAAAAAA', to: '', got: 0, sight: SIGHT.none});
     }
-    const known = {from: 'AAAAAAAA', to: 'BBBBBBBB', got: 0b1011};
+    const known = {from: 'AAAAAAAA', to: 'BBBBBBBB', got: 0b1011, sight: SIGHT.ready};
     expect(parseStatus(formatStatus(known, PAGE), PAGE)).toEqual(known);
   });
 
-  it.each(['', 'https://example.org/other#AAAAAAAA', `${PAGE}#role=read`, 'TWFACE:AAAAAAAA', 'TWFACE:AAAAAAAA:BBBBBBBB:x'])(
+  it.each(['', 'https://example.org/other#AAAAAAAA', `${PAGE}#role=read`, 'TWFACE:AAAAAAAA', 'TWFACE:AAAAAAAA:BBBBBBBB:x:1', 'TWFACE:AAAAAAAA:BBBBBBBB:0:4'])(
     'ignores %s',
     (text) => expect(parseStatus(text, PAGE)).toBeUndefined()
   );
@@ -94,6 +94,40 @@ describe('two devices facing each other', () => {
     expect(b.handshake.peer).toBe('AAAAAAAA');
     await run(a, b, time, 10_000);
     expect(b.handshake.phase).toBe('connecting');
+  });
+
+  it('do not start after a glance in passing, and take back what they said they saw', async () => {
+    const {time, a, b} = pair();
+    await run(a, b, time, 1000);
+    expect([a, b].map(({handshake}) => [handshake.sees, handshake.isSeen])).toEqual([[true, true], [true, true]]);
+    await run(a, b, time, 2000, () => [false, false]);
+    expect([a, b].map(({handshake}) => [handshake.sees, handshake.isSeen])).toEqual([[false, false], [false, false]]);
+    expect([a.handshake.phase, b.handshake.phase]).toEqual(['aligning', 'aligning']);
+  });
+
+  it('start together, and not while only one sees the other', async () => {
+    const {time, a, b} = pair();
+    let apart = 0;
+    for (let step = 0; step < 60; step += 1) {
+      // B sees A only now and then until step 30.
+      await run(a, b, time, 100, () => [true, step >= 30 || step % 20 < 3]);
+      if (a.handshake.phase !== b.handshake.phase) apart += 1;
+      if (step < 30) expect([a.handshake.phase, b.handshake.phase]).toEqual(['aligning', 'aligning']);
+    }
+    expect(a.handshake.phase).not.toBe('aligning');
+    expect(apart).toBeLessThanOrEqual(5);
+  });
+
+  it('go back to placing both devices when only one of them has lost the other', async () => {
+    const {time, a, b} = pair();
+    while (a.handshake.phase === 'aligning' || b.handshake.phase === 'aligning') await run(a, b, time, 100);
+    await run(a, b, time, 3500, () => [false, true]);
+    expect([a.handshake.lost, b.handshake.lost]).toEqual([true, true]);
+    // One look is not enough to go on.
+    await run(a, b, time, 100);
+    expect([a.handshake.lost, b.handshake.lost]).toEqual([true, true]);
+    await run(a, b, time, 12_000);
+    expect([a.handshake.phase, b.handshake.phase]).toEqual(['connecting', 'connecting']);
   });
 
   it('finish although most looks fail', async () => {
@@ -134,7 +168,8 @@ describe('two devices facing each other', () => {
 
   it('start again together when one of them did', async () => {
     const {time, a, b} = pair();
-    await run(a, b, time, 500);
+    await run(a, b, time, 2500);
+    expect(b.handshake.phase).toBe('exchanging');
     const again = new Device('EEEEEEEE', () => time.now);
     await run(again, b, time, 2000);
     expect(b.events).not.toContain('restart');
@@ -146,7 +181,7 @@ describe('two devices facing each other', () => {
     const time = {now: 0};
     const a = new Device('AAAAAAAA', () => time.now);
     const b = new Device('BBBBBBBB', () => time.now, 'x', {createOffer: () => Promise.reject(new Error('no'))});
-    await run(a, b, time, 1000);
+    await run(a, b, time, 3000);
     expect(b.events).toContain('error Error: no');
   });
 });

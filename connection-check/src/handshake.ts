@@ -1,16 +1,20 @@
 import {createStructuredAppend} from '@kubohiroya/qrcode-structured-append';
 import {createPairingCodes, type PairingCodes} from '../../src/qr/courier.js';
 import {MessageCollector, type CodeRead} from './collect.js';
-import {formatStatus, newFaceId, parseStatus} from './face-status.js';
+import {formatStatus, newFaceId, parseStatus, SIGHT, type FaceStatus} from './face-status.js';
 import type {Role} from './record.js';
 
 /** A code stays this long unless the other device says earlier that it has it. */
 const TURN_MS = 700;
 /** Without a readable code for this long, the devices are no longer facing each other. */
 const LOST_MS = 3000;
+/** The same while the user is still placing the devices, where the screen has to tell what is true now. */
+const BLINK_MS = 1200;
+/** The devices have to see each other for this long before they start, so that a glance in passing does not count. */
+const HOLD_MS = 1500;
 
 /**
- * `aligning`: looking for each other. `exchanging`: both have read each other.
+ * `aligning`: looking for each other. `exchanging`: both have seen each other for a while, and both know it.
  * `connecting`: every code has arrived, and WebRTC takes over.
  */
 export type FacePhase = 'aligning' | 'exchanging' | 'connecting';
@@ -43,9 +47,16 @@ export interface FaceOptions {
 export class FaceHandshake {
   public readonly id: string;
   public phase: FacePhase = 'aligning';
-  /** The device recognised; fixed once it has recognised this one too. */
+  /** The device recognised; fixed once both have started. */
   public peer = '';
+  /** After the start, the devices have to find each other again. What was read is kept. */
   public lost = false;
+  /** While aligning or lost: this device sees the other, and the other sees this one. */
+  public sees = false;
+  public isSeen = false;
+  /** Both for long enough. Stays until the other device is out of sight. */
+  private ready = false;
+  private since = 0;
   /**
    * What is being collected, by the sequence the codes name. The pair beside may be in view as well,
    * and its codes must not push out what was read. Undefined while no message is expected.
@@ -82,10 +93,12 @@ export class FaceHandshake {
   /** To be called about ten times a second. */
   public tick(): void {
     if (this.stopped) return;
-    if (this.phase === 'exchanging' && !this.lost && this.now() - this.seenAt > LOST_MS) {
-      this.lost = true;
-      this.options.onChange();
+    if (this.placing) {
+      if (this.sees && this.now() - this.seenAt > BLINK_MS) this.forget();
+      else this.settle();
+      return;
     }
+    if (this.phase === 'exchanging' && this.now() - this.seenAt > LOST_MS) this.lose();
     if (this.missing().length > 1 && this.now() - this.turnedAt >= TURN_MS) this.turn();
   }
 
@@ -98,7 +111,7 @@ export class FaceHandshake {
       return;
     }
     const {collectors} = this;
-    if (!collectors) return;
+    if (!collectors || (this.phase === 'aligning' && !this.ready)) return;
     const collector = collectors.get(code.sequenceId) ?? this.newCollector();
     collectors.set(code.sequenceId, collector);
     const message = await collector.add(code);
@@ -107,9 +120,8 @@ export class FaceHandshake {
     if (!message && !received) collectors.delete(code.sequenceId);
     // The first few codes may not tell yet whose they are. That matters only with others in view.
     if (!message && (!received || (collectors.size > 1 && !collector.verified))) return;
-    this.seen();
-    // Its codes say that the other device has recognised this one.
-    this.lock();
+    // The other device shows its codes only after it has started.
+    this.look(SIGHT.started);
     // An answer is made only from the whole offer.
     if (this.role === 'show') this.delivered = -1;
     this.got = bits(required, missing);
@@ -125,24 +137,28 @@ export class FaceHandshake {
     if (message) this.take(message.payload, message.header.messageId, message.header.sessionId);
   }
 
-  private hear(status: {from: string; to: string; got: number}): void {
+  /** The user is still placing the devices, for the first time or again. */
+  private get placing(): boolean {
+    return this.phase === 'aligning' || this.lost;
+  }
+
+  private hear(status: FaceStatus): void {
+    const mine = status.to === this.id;
     if (this.phase === 'aligning') {
-      if (status.from !== this.peer) {
+      // A device that names another one belongs to another pair.
+      if (status.to && !mine) return;
+      if (!this.peer) {
         this.peer = status.from;
         this.collect();
-        this.options.onChange();
-        this.display();
       }
-      if (status.to === this.id) this.lock();
-      return;
     }
     if (status.from !== this.peer) {
       // Only after losing sight of its partner does a device listen to another.
-      if (this.lost && !status.to) this.options.onRestart();
+      if (this.lost && (mine || !status.to)) this.options.onRestart();
       return;
     }
-    this.seen();
-    if (status.to !== this.id || !this.codes) return;
+    this.look(mine ? status.sight : SIGHT.none);
+    if (!mine || !this.codes) return;
     this.delivered |= status.got;
     if (this.missing().length === 0) {
       if (this.role === 'read') this.setPhase('connecting');
@@ -150,13 +166,65 @@ export class FaceHandshake {
     } else if (this.delivered & (1 << this.current)) this.turn();
   }
 
-  private lock(): void {
-    if (this.phase !== 'aligning') return;
+  /** The other device is in sight, and tells how well it sees this one. */
+  private look(theirs: FaceStatus['sight']): void {
     this.seenAt = this.now();
-    this.setPhase('exchanging');
-    if (this.role === 'show') {
-      void this.options.createOffer().then((payload) => this.send(payload)).catch((error: unknown) => this.fail(error));
+    if (!this.placing) {
+      // One device alone cannot go on, so both ask their users to place them again.
+      if (this.phase === 'exchanging' && theirs < SIGHT.ready) this.lose();
+      return;
     }
+    if (this.ready && theirs >= SIGHT.ready) {
+      this.start();
+      return;
+    }
+    // A device that has started may not have noticed yet that it is out of sight.
+    const isSeen = theirs === SIGHT.sees || theirs === SIGHT.ready;
+    if (isSeen && !this.isSeen) this.since = this.now();
+    if (!isSeen) this.ready = false;
+    const changed = !this.sees || isSeen !== this.isSeen;
+    this.sees = true;
+    this.isSeen = isSeen;
+    if (changed) this.options.onChange();
+    this.settle();
+    if (this.ready && theirs === SIGHT.ready) this.start();
+    else this.display();
+  }
+
+  private settle(): void {
+    if (this.ready || !this.isSeen || this.now() - this.since < HOLD_MS) return;
+    this.ready = true;
+    this.display();
+  }
+
+  /** Out of sight while being placed. Another device may be meant now, unless they had started. */
+  private forget(): void {
+    this.sees = this.isSeen = this.ready = false;
+    if (this.phase === 'aligning') {
+      this.peer = '';
+      this.collectors = undefined;
+    }
+    this.options.onChange();
+    this.display();
+  }
+
+  private lose(): void {
+    this.lost = true;
+    this.forget();
+  }
+
+  private start(): void {
+    this.sees = this.isSeen = this.ready = false;
+    if (this.phase === 'aligning') {
+      this.setPhase('exchanging');
+      if (this.role === 'show') {
+        void this.options.createOffer().then((payload) => this.send(payload)).catch((error: unknown) => this.fail(error));
+      }
+    } else {
+      this.lost = false;
+      this.options.onChange();
+    }
+    this.turn();
   }
 
   private take(payload: string, messageId: string, sessionId: string): void {
@@ -208,7 +276,7 @@ export class FaceHandshake {
 
   private display(): void {
     const symbols = this.codes?.symbols ?? [];
-    const symbol = this.missing().includes(this.current) ? symbols[this.current] : undefined;
+    const symbol = !this.placing && this.missing().includes(this.current) ? symbols[this.current] : undefined;
     if (symbol) {
       this.lastText = '';
       const many = symbols.length > 1;
@@ -223,7 +291,8 @@ export class FaceHandshake {
       });
       return;
     }
-    const text = formatStatus({from: this.id, to: this.peer, got: this.got}, this.options.page);
+    const sight = !this.placing ? SIGHT.started : this.ready ? SIGHT.ready : this.sees ? SIGHT.sees : SIGHT.none;
+    const text = formatStatus({from: this.id, to: this.peer, got: this.got, sight}, this.options.page);
     if (text === this.lastText) return;
     this.lastText = text;
     // A low limit also makes the code many times faster, and this one changes with every code read.
@@ -233,13 +302,6 @@ export class FaceHandshake {
       svg: status.toSvg(),
       read: {bytes: status.bytes, sequenceIndex: -1, sequenceSize: -1, sequenceId: ''}
     });
-  }
-
-  private seen(): void {
-    this.seenAt = this.now();
-    if (!this.lost) return;
-    this.lost = false;
-    this.options.onChange();
   }
 
   private setPhase(phase: FacePhase): void {

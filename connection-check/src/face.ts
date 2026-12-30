@@ -137,20 +137,22 @@ function drawOutline(seen: SeenCode | undefined): void {
 /** Follows the handshake: what to show, and what the user can do about it. */
 function update(): void {
   if (!handshake || !record) return;
-  const {phase, peer: other, lost} = handshake;
-  element('i-see').classList.toggle('done', other !== '' && !lost);
-  element('they-see').classList.toggle('done', phase !== 'aligning' && !lost);
+  const {phase, lost, sees, isSeen} = handshake;
+  element('i-see').classList.toggle('done', sees);
+  element('they-see').classList.toggle('done', isSeen);
   if (phase === 'aligning' || lost) {
     setStep(
       'aligning',
       lost ? '位置がずれました' : '位置を合わせる',
-      lost
-        ? '相手のQRコードが見えなくなりました。向かい合わせに戻すと、続きから始めます。'
-        : tooSmall
-          ? '相手のQRコードが小さく映っています。2台を近づけるか、相手の画面の「＋」で大きくしてください。'
-          : other
-            ? 'こちらは相手を読めました。この画面が相手のカメラに映るように、向きを合わせてください。'
-            : '2台を向かい合わせ、相手のQRコードが点線の枠に入るようにしてください。はみ出すときは、相手の画面の「−」で小さくします。'
+      sees && isSeen
+        ? '互いに読めています。そのまま動かさないでください。まもなく自動で始まります。'
+        : lost && !sees
+          ? '相手のQRコードが見えなくなりました。向かい合わせに戻すと、続きから始めます。'
+          : tooSmall && sees
+            ? '相手のQRコードが小さく映っています。2台を近づけるか、相手の画面の「＋」で大きくしてください。'
+            : sees
+              ? 'こちらは相手を読めました。この画面が相手のカメラに映るように、向きを合わせてください。'
+              : '2台を向かい合わせ、相手のQRコードが点線の枠に入るようにしてください。はみ出すときは、相手の画面の「−」で小さくします。'
     );
     return;
   }
@@ -250,10 +252,8 @@ async function start(): Promise<void> {
     },
     onChange: () => {
       if (current !== attempt || !handshake) return;
-      if (handshake.lost && !wasLost) {
-        mine.lost = (mine.lost ?? 0) + 1;
-        drawOutline(undefined);
-      }
+      if (handshake.lost && !wasLost) mine.lost = (mine.lost ?? 0) + 1;
+      if (!handshake.sees) drawOutline(undefined);
       wasLost = handshake.lost;
       update();
       if (handshake.phase === 'connecting') {
