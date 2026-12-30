@@ -18,8 +18,10 @@
     textarea, input[type="text"] { box-sizing: border-box; width: 100%; }
     #status { font-size: 1.15rem; font-weight: 600; min-height: 1.6em; }
     #code { aspect-ratio: 1; background: #fff; margin: 0 auto; max-width: 70vh; max-width: 70svh; }
+    /* The code for the page is a coarse one, so it leaves room for the button that moves on. */
+    [data-view="page"] #code { max-width: 45vh; max-width: 45svh; }
     #code svg, #code canvas { display: block; height: 100%; object-fit: contain; width: 100%; }
-    #code-count { margin: .25rem 0; min-height: 1.6em; text-align: center; }
+    #code-count { margin: .25rem 0; overflow-wrap: anywhere; min-height: 1.6em; text-align: center; }
     #camera { background: #000; display: block; height: 60vh; height: 60svh; object-fit: contain; width: 100%; }
     /* The user's own side moves like a mirror, which makes it easier to aim. Reading is not affected. */
     #camera.mirror { transform: scaleX(-1); }
@@ -33,6 +35,7 @@
     [data-view="camera"] #code-panel, [data-view="camera"] #share,
     [data-role="read"][data-view="code"] #camera, [data-role="read"][data-view="code"] #controls label,
     [data-view="none"] :is(#code-panel, #camera, #share, #controls label),
+    [data-view="page"] :is(#camera, #share, #controls label, #swap), body:not([data-view="page"]) #next,
     body:not([data-role="show"]) #swap, [data-view="none"] #swap { display: none; }
     @media (max-width: 43.99rem) {
       body { padding: .5rem 1rem; }
@@ -52,7 +55,7 @@
 </head>
 <body data-step="setup">
   <h1>2台の端末の接続確認</h1>
-  <p id="intro">同じ部屋の2台で、QR の読み取りから双方向の送受信までを試し、結果を記録します。両方の端末でこのページを開いてください。</p>
+  <p id="intro">同じ部屋の2台で、QR の読み取りから双方向の送受信までを試し、結果を記録します。1台目で「先に見せる」を押すと、2台目でこのページを開くための QR が出ます。</p>
   <p id="status" role="status" aria-live="polite"></p>
 
   <section id="setup">
@@ -88,6 +91,7 @@
       </div>
       <video id="camera" playsinline muted></video>
       <div id="controls">
+        <button type="button" id="next">相手がページを開いたら、接続用の QR に進む</button>
         <button type="button" id="swap">相手の QR を読む</button>
         <label>カメラ
           <select id="facing">
