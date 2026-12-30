@@ -16,14 +16,17 @@ export function scene(showing: 'you' | 'they'): string {
       .concat([[4, 1], [4, 4], [6, 4], [5, 5], [7, 6], [4, 7], [6, 7], [1, 4]]
         .map(([a = 0, b = 0]) => `<path d="M${x + a * unit} ${y + b * unit}h${unit}v${unit}h-${unit}z"/>`))
       .join('');
+  // What the camera sees starts as a point at its lens and widens towards the code.
   // Drawn with the showing side on the left, and turned over when that is the other person.
   const devices = `
-    <path d="M236 72 152 40v62z" fill="#22c55e" opacity=".3"/>
+    <path d="M222 72 152 40v62z" fill="#22c55e" opacity=".3"/>
     <rect x="84" y="40" width="66" height="62" rx="6" fill="#fff" stroke="#334155" stroke-width="4"/>
     <g fill="#111">${code(97, 51, 5)}</g>
     <rect x="236" y="36" width="44" height="72" rx="7" fill="#1e293b" stroke="#64748b" stroke-width="3"/>
     <rect x="243" y="54" width="30" height="36" fill="#fff"/><g fill="#111">${code(246, 60, 3)}</g>
-    <circle cx="236" cy="72" r="6" fill="#22c55e" stroke="#fff" stroke-width="2"/>`;
+    <path d="M235 62h-5v-3h-9v26h9v-3h5z" fill="#1e293b" stroke="#64748b" stroke-width="2" stroke-linejoin="round"/>
+    <ellipse cx="221" cy="72" rx="5" ry="12" fill="#38bdf8" stroke="#0f172a" stroke-width="2"/>
+    <ellipse cx="219.5" cy="67" rx="1.3" ry="3.5" fill="#fff"/>`;
   const label = (x: number, name: string, action: string): string =>
     `<text x="${x}" y="122" text-anchor="middle" font-size="13" font-weight="700" fill="currentColor">${name}：${action}</text>`;
   const [you, they] = showing === 'you' ? ['QRコードを見せる', 'カメラで撮影'] : ['カメラで撮影', 'QRコードを見せる'];
