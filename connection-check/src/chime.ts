@@ -53,8 +53,6 @@ export class Chime {
   /** The sound before, which gives way to the next so that two chords do not add up to a crackle. */
   private last: GainNode | undefined;
 
-  public constructor(private readonly onReady: (ready: boolean) => void) {}
-
   public get ready(): boolean {
     return this.context?.state === 'running';
   }
@@ -62,12 +60,8 @@ export class Chime {
   /** To be called on every touch, and while the camera is on. */
   public unlock(): void {
     if (typeof AudioContext === 'undefined') return;
-    if (!this.context) {
-      this.context = new AudioContext();
-      this.context.onstatechange = () => this.onReady(this.ready);
-    }
+    this.context ??= new AudioContext();
     if (!this.ready) void this.context.resume().catch(() => undefined);
-    this.onReady(this.ready);
   }
 
   public async play(notes: readonly Note[], inMs = 0): Promise<ChimeResult> {

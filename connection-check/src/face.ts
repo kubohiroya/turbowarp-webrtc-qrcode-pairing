@@ -26,7 +26,7 @@ const network = element<HTMLInputElement>('network');
 const note = element<HTMLTextAreaElement>('note');
 const scanner = new CameraScanner(element<HTMLVideoElement>('camera'));
 // This page always starts with a tap, which is what browsers ask for before they let it sound.
-const chime = new Chime(() => undefined);
+const chime = new Chime();
 
 let record: CheckRecord | undefined;
 let peer: CheckPeer | undefined;
@@ -84,7 +84,7 @@ function finish(result: CheckRecord['result'], text: string, error?: string): vo
   stop();
   const connected = result === 'connected';
   const title = connected ? '接続できました' : result === 'failed' ? '接続できませんでした' : '中止しました';
-  setStep('done', '前面カメラ向かい合わせモード', text);
+  setStep('done', '接続', text);
   showBanner(title, !connected);
   element('start').textContent = 'もう一度はじめる';
   render();
@@ -200,7 +200,7 @@ async function start(): Promise<void> {
         clearInterval(ticking);
         handshake?.stop();
         scanner.close();
-        setStep('done', '前面カメラ向かい合わせモード', 'つながりました。送受信を確かめています。');
+        setStep('done', '接続', 'つながりました。送受信を確かめています。');
         showBanner('接続できました');
         flash(element('flash'), true);
         render();
@@ -331,4 +331,4 @@ element('copy').addEventListener('click', async () => {
 });
 
 element('scene').innerHTML = faceScene();
-setStep('ready', '前面カメラ向かい合わせモード', '2台の両方でこのページを開き、それぞれ「はじめる」を押してから、キーボードが内側になるように向かい合わせます。画面は倒さず、まっすぐ立ててください。');
+setStep('ready', '2台を向かい合わせに置く', '2台の両方でこのページを開き、それぞれ「はじめる」を押してから、キーボードが内側になるように向かい合わせます。画面は倒さず、まっすぐ立ててください。');
