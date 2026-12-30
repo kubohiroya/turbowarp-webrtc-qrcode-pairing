@@ -4,7 +4,7 @@ import {MessageCollector, type CodeRead} from '../connection-check/src/collect.j
 import {vibrate} from '../connection-check/src/feedback.js';
 import {parseReaderLink, readerLink} from '../connection-check/src/link.js';
 import {formatRecord, median, type CheckRecord} from '../connection-check/src/record.js';
-import {Chime, MELODY} from '../connection-check/src/chime.js';
+import {Chime, CONNECTED, readingNotes} from '../connection-check/src/chime.js';
 import {nextCamera, type OpenedCamera} from '../connection-check/src/scanner.js';
 import {countCandidates, decodeSignal, encodeSignal} from '../connection-check/src/signal.js';
 import {createPairingCodes, type PairingCodes} from '../src/qr/courier.js';
@@ -219,12 +219,25 @@ describe('progress of reading', () => {
 });
 
 describe('chime', () => {
-  it('goes up in turns and ends with all four voices at once', () => {
-    const alone = MELODY.filter(({step}) => step < 4);
-    expect(alone.map(({role, step}) => [role, step])).toEqual([['show', 0], ['read', 1], ['show', 2], ['read', 3]]);
-    expect(alone.map(({pitch}) => pitch)).toEqual([523.25, 659.26, 783.99, 1046.5]);
-    const voices = (notes: typeof MELODY): string[] => notes.map(({role, pitch}) => `${role} ${pitch}`).sort();
-    expect(voices(MELODY.filter(({step}) => step === 4))).toEqual(voices(alone));
+  const chord = [523.25, 659.26, 783.99, 1046.5];
+  const heard = (codes: number): number[][] =>
+    Array.from({length: codes}, (_, index) => readingNotes(index + 1, index + 1 === codes).map(({pitch}) => pitch));
+
+  it('goes up do, mi, so, do with every code and ends with the chord', () => {
+    const [first, second, third, fourth] = chord;
+    expect(heard(4)).toEqual([[first], [second], [third], [fourth, ...chord]]);
+    expect(heard(5)).toEqual([[first], [second], [third], [fourth], chord]);
+    expect(heard(1)).toEqual([[first, ...chord]]);
+  });
+
+  it('keeps going up for more codes than the chord has voices, and never runs out', () => {
+    const steps = heard(20).slice(0, -1).map(([pitch]) => pitch ?? 0);
+    expect(steps.slice(0, 7)).toEqual([...new Set(steps)].sort((a, b) => a - b));
+    expect(heard(20).at(-1)).toEqual(chord);
+  });
+
+  it('rings the whole chord at once on both devices when connected', () => {
+    expect(CONNECTED.map(({pitch, at}) => [pitch, at])).toEqual(chord.map((pitch) => [pitch, 0]));
   });
 
   it('gives up without an error when the browser keeps the page silent', async () => {
@@ -234,9 +247,9 @@ describe('chime', () => {
     }
     vi.stubGlobal('AudioContext', SilentContext);
     const ready = vi.fn();
-    expect(await new Chime(ready).play('read', 20)).toBe('音の許可がない');
+    expect(await new Chime(ready).play(CONNECTED, 20)).toBe('音の許可がない');
     expect(ready).toHaveBeenLastCalledWith(false);
     vi.unstubAllGlobals();
-    expect(await new Chime(ready).play('read', 20)).toBe('使えない');
+    expect(await new Chime(ready).play(CONNECTED, 20)).toBe('使えない');
   });
 });
