@@ -1,4 +1,5 @@
 import {createCheckedPeer} from './checked-peer.js';
+import {follow, keepInside, largestSide, type Panel, type Point, type Square} from './code-place.js';
 import {Chime, CONNECTED, readingNotes} from './chime.js';
 import {drawProgress, flash, vibrate} from './feedback.js';
 import {FaceHandshake} from './handshake.js';
@@ -21,6 +22,9 @@ const element = <T extends Element = HTMLElement>(id: string): T => document.get
 const status = element('status');
 const banner = element('banner');
 const code = element('code');
+const panel = element('panel');
+const sizeButtons = element('size');
+const view = element('view');
 const outline = element<SVGSVGElement>('outline');
 const progress = element('progress');
 const turn = element<HTMLButtonElement>('turn');
@@ -48,6 +52,12 @@ let attemptsMade = 0;
 let tooSmall = false;
 /** Kept from one attempt to the next, as the two devices stay the same. */
 let size = SIZE.most;
+/** Where the code stands in the room it has left: 0 is the left or upper edge, 1 the other one. */
+let place: Point = {x: 0.5, y: 0};
+/** The code as it is on the screen, and the fingers on it now and when their number last changed. */
+let square: Square = {x: 0, y: 0, side: 0};
+let held: {square: Square; from: Point[]} | undefined;
+const fingers = new Map<number, Point>();
 
 const elapsed = (): number => (performance.now() - startedAt) / 1000;
 const page = (): string => location.href;
@@ -62,13 +72,69 @@ function setStep(step: Step, title: string, text: string): void {
   window.scrollTo(0, 0);
 }
 
-function resize(change: number): void {
-  size = Math.min(SIZE.most, Math.max(SIZE.least, size + change));
-  code.style.setProperty('--size', String(size / 100));
-  element('percent').textContent = `${size}%`;
+function measure(): Panel {
+  const {clientWidth: width, clientHeight: height} = panel;
+  // The camera goes on without its picture while the codes are exchanged.
+  const hasPicture = document.body.dataset['step'] === 'aligning';
+  // A little air between the code and what is next to it.
+  return {
+    width,
+    height,
+    buttons: {x: sizeButtons.offsetLeft + sizeButtons.offsetWidth + 4, y: sizeButtons.offsetTop - 4},
+    picture: hasPicture ? {x: view.offsetLeft - 4, y: view.offsetTop - 4} : {x: width, y: height}
+  };
+}
+
+/** Puts the code where it belongs in a panel of any size. */
+function placeCode(): void {
+  const room = measure();
+  if (!room.width || !room.height) return;
+  const side = (largestSide(room) * size) / 100;
+  square = keepInside({x: place.x * (room.width - side), y: place.y * (room.height - side), side}, room);
+  Object.assign(code.style, {height: `${side}px`, left: `${square.x}px`, top: `${square.y}px`, width: `${side}px`});
+}
+
+function setSize(percent: number): void {
+  size = Math.min(SIZE.most, Math.max(SIZE.least, percent));
+  const shown = Math.round(size);
+  element('percent').textContent = `${shown}%`;
   element<HTMLButtonElement>('smaller').disabled = size === SIZE.least;
   element<HTMLButtonElement>('larger').disabled = size === SIZE.most;
-  if (record) record.codeSize = size;
+  if (record) record.codeSize = shown;
+  placeCode();
+}
+
+/** The next step up or down, also from a size between two steps. */
+function step(up: boolean): void {
+  const steps = Math.round(size) / SIZE.step;
+  setSize((up ? Math.floor(steps) + 1 : Math.ceil(steps) - 1) * SIZE.step);
+}
+
+/** Takes over a square that the user asked for. An axis without any room keeps its place for later. */
+function moveTo(wanted: Square): void {
+  const room = measure();
+  const most = largestSide(room);
+  if (!most) return;
+  const {x, y, side} = keepInside(wanted, room);
+  const share = (at: number, free: number, before: number): number => (free > 1 ? at / free : before);
+  place = {x: share(x, room.width - side, place.x), y: share(y, room.height - side, place.y)};
+  setSize((side / most) * 100);
+}
+
+const sides = (): {least: number; most: number} => {
+  const most = largestSide(measure());
+  return {least: (most * SIZE.least) / 100, most};
+};
+
+const pointIn = ({clientX, clientY}: MouseEvent): Point => {
+  const {left, top} = panel.getBoundingClientRect();
+  return {x: clientX - left, y: clientY - top};
+};
+
+/** From here on, moves count from the present state. */
+function hold(): void {
+  held = fingers.size ? {square, from: [...fingers.values()]} : undefined;
+  panel.classList.toggle('held', held !== undefined);
 }
 
 function showBanner(text: string, failed = false): void {
@@ -80,7 +146,6 @@ function showBanner(text: string, failed = false): void {
 /** Nothing is running, and nothing of an earlier attempt is shown. */
 function ready(): void {
   stop();
-  element('start').textContent = 'はじめる';
   setStep('ready', '2台を向かい合わせに置く', '2台の両方でこのページを開き、それぞれ「はじめる」を押してから、キーボードが内側になるように向かい合わせます。画面は倒さず、まっすぐ立ててください。');
 }
 
@@ -112,19 +177,18 @@ function finish(result: 'connected' | 'failed', text: string, error?: string): v
   const title = connected ? '接続できました' : '接続できませんでした';
   setStep('done', '接続', text);
   showBanner(title, !connected);
-  element('start').textContent = 'もう一度はじめる';
   render();
 }
 
 function fail(error: unknown): void {
   const reason =
     error instanceof DOMException ? `${error.name}: ${error.message}` : error instanceof Error ? error.message : String(error);
-  finish('failed', `理由: ${reason}`, reason);
+  finish('failed', `もう一度試すときは、左上の「←」で戻ってください。理由: ${reason}`, reason);
 }
 
 async function openCamera(choice: Parameters<CameraScanner['open']>[0]): Promise<void> {
   opened = await scanner.open(choice);
-  element('view').classList.toggle('mirror', opened.facingMode !== 'environment');
+  view.classList.toggle('mirror', opened.facingMode !== 'environment');
   turn.hidden = !nextCamera(opened, await cameraIds());
   labelTurnButton(turn, opened);
   if (record) record.camera = `許可・${opened.facingMode ?? '向き不明'} ${opened.size}`;
@@ -167,7 +231,7 @@ function update(): void {
             ? '相手のQRコードが小さく映っています。2台を近づけるか、相手の画面の「＋」で大きくしてください。'
             : sees
               ? 'こちらは相手を読めました。この画面が相手のカメラに映るように、向きを合わせてください。'
-              : '2台を向かい合わせ、相手のQRコードが点線の枠に入るようにしてください。はみ出すときは、相手の画面の「−」で小さくします。'
+              : '2台を向かい合わせ、相手のQRコードが点線の枠に入るようにしてください。合わないときは、相手の画面のQRコードを、指で動かすか小さくします。'
     );
     return;
   }
@@ -195,7 +259,7 @@ async function start(): Promise<void> {
     userAgent: navigator.userAgent,
     camera: '未使用',
     lost: 0,
-    codeSize: size,
+    codeSize: Math.round(size),
     times: {},
     result: 'incomplete'
   };
@@ -354,7 +418,10 @@ back.addEventListener('click', () => {
   else ready();
 });
 // Another camera, or a phone that was turned round.
-video.addEventListener('resize', () => drawOutline(undefined));
+video.addEventListener('resize', () => {
+  view.style.setProperty('--ratio', String(video.videoWidth / video.videoHeight || 1));
+  drawOutline(undefined);
+});
 go.addEventListener('click', () => handshake?.request());
 /** The last move of the focus was made with the keyboard. A browser's own :focus-visible turns true with any key. */
 let tabbed = false;
@@ -369,8 +436,40 @@ for (const type of ['keydown', 'keyup'] as const) {
     if (type === 'keydown' && !event.repeat) handshake?.request();
   });
 }
-element('smaller').addEventListener('click', () => resize(-SIZE.step));
-element('larger').addEventListener('click', () => resize(SIZE.step));
+element('smaller').addEventListener('click', () => step(false));
+element('larger').addEventListener('click', () => step(true));
+const resized = new ResizeObserver(placeCode);
+for (const part of [panel, sizeButtons, view]) resized.observe(part);
+panel.addEventListener('pointerdown', (event) => {
+  if (event.button !== 0 || fingers.size >= 2 || [sizeButtons, view].some((part) => part.contains(event.target as Node))) return;
+  panel.setPointerCapture(event.pointerId);
+  fingers.set(event.pointerId, pointIn(event));
+  hold();
+});
+panel.addEventListener('pointermove', (event) => {
+  if (!held || !fingers.has(event.pointerId)) return;
+  fingers.set(event.pointerId, pointIn(event));
+  moveTo(follow(held.square, held.from, [...fingers.values()], sides()));
+});
+for (const type of ['pointerup', 'pointercancel', 'lostpointercapture'] as const) {
+  panel.addEventListener(type, (event) => {
+    if (fingers.delete(event.pointerId)) hold();
+  });
+}
+panel.addEventListener(
+  'wheel',
+  (event) => {
+    // Browsers report a pinch on a trackpad as the wheel together with Ctrl.
+    if (!event.ctrlKey) return;
+    event.preventDefault();
+    const at = pointIn(event);
+    const {least, most} = sides();
+    const side = Math.min(most, Math.max(least, square.side * Math.exp(-event.deltaY / 100)));
+    const zoom = side / square.side;
+    moveTo({x: at.x - (at.x - square.x) * zoom, y: at.y - (at.y - square.y) * zoom, side});
+  },
+  {passive: false}
+);
 turn.addEventListener('click', () => void turnCamera());
 network.addEventListener('input', render);
 note.addEventListener('input', render);

@@ -46,7 +46,6 @@
     #back { font-size: 1.25rem; left: .5rem; min-width: 3rem; }
     #read, #swap { right: .5rem; }
     main { padding-top: 3rem; }
-    [data-screen="6"] main, [data-screen="7"] main { padding-top: .75rem; }
     #turn { background: rgb(0 0 0 / .6); border: 1px solid #fff; border-radius: 50%; color: #fff; display: grid; height: 2.75rem; min-height: 0; padding: 0; place-items: center; position: absolute; right: .25rem; top: .25rem; width: 2.75rem; }
     #turn[hidden] { display: none; }
     #turn svg { fill: none; height: 2.1rem; stroke: currentColor; stroke-linecap: round; stroke-linejoin: round; stroke-width: 1.8; width: 2.1rem; }
@@ -61,7 +60,7 @@
 </head>
 <body data-screen="1">
 <main>
-  <button type="button" class="corner" id="back" data-on="1 2 3 4 5">←</button>
+  <button type="button" class="corner" id="back">←</button>
   <button type="button" class="corner" id="read" data-on="1 3">役割を交代<span class="to">（画面②を開く）</span></button>
   <button type="button" class="corner" id="swap" data-on="2">役割を交代<span class="to">（画面③を開く）</span></button>
   <h1 id="title"></h1>
@@ -78,7 +77,6 @@
   <div id="buttons">
     <button type="button" class="main" id="next" data-on="1">次へ<span class="to">（画面③を開く）</span></button>
     <button type="button" class="main" id="to-camera" data-on="3" disabled>カメラを起動<span class="to">（画面④を開く）</span></button>
-    <button type="button" class="main" id="again" data-on="6 7" disabled>最初から<span class="to">（画面①を開く）</span></button>
   </div>
 
   <details data-on="1">
@@ -130,7 +128,6 @@
       <textarea id="record" rows="12" readonly aria-label="記録の内容"></textarea>
     </details>
     <p>記録に IP アドレスと接続情報は含みません。自動で送信もしません。</p>
-  <p><a href="../">別のつなぎ方を選ぶ</a></p>
   </section>
   <div id="flash" aria-hidden="true"></div>
 </main>
