@@ -20,7 +20,7 @@ await execFileAsync('pnpm', ['run', 'build']);
 if (before !== await snapshot()) {
   throw new Error('Generated dist files are not reproducible.');
 }
-const expectedFiles = ['extension-manifest.json', 'webrtc-qrcode-pairing.js', 'webrtc-qrcode-pairing.startup-flags.js'];
+const expectedFiles = ['extension-manifest.json', 'extension-package.json', 'webrtc-qrcode-pairing.js', 'webrtc-qrcode-pairing.startup-flags.js'];
 const files = (await readdir('dist')).sort();
 if (JSON.stringify(files) !== JSON.stringify(expectedFiles)) {
   throw new Error(`Unexpected dist files: ${files.join(', ')}`);
