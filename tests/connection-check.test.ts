@@ -223,11 +223,13 @@ describe('chime', () => {
   const heard = (codes: number): number[][] =>
     Array.from({length: codes}, (_, index) => readingNotes(index + 1, index + 1 === codes).map(({pitch}) => pitch));
 
-  it('goes up do, mi, so, do with every code and ends with the chord', () => {
+  it('goes up with every code and gathers the steps into a chord with the last', () => {
     const [first, second, third, fourth] = chord;
-    expect(heard(4)).toEqual([[first], [second], [third], [fourth, ...chord]]);
+    const three = [first, second, third];
+    expect(heard(4)).toEqual([[first], [second], [third], three]);
     expect(heard(5)).toEqual([[first], [second], [third], [fourth], chord]);
-    expect(heard(1)).toEqual([[first, ...chord]]);
+    expect(heard(3)).toEqual([[first], [second], three]);
+    expect(heard(1)).toEqual([three]);
   });
 
   it('keeps going up for more codes than the chord has voices, and never runs out', () => {

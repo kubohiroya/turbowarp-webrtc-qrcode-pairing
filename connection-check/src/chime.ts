@@ -1,8 +1,5 @@
 /** Do, mi, so, do, and on upwards for longer messages. High enough for a phone's speaker. */
 const STEPS = [523.25, 659.26, 783.99, 1046.5, 1318.51, 1567.98, 2093] as const;
-const CHORD = STEPS.slice(0, 4);
-const STEP_SECONDS = 0.22;
-
 export interface Note {
   readonly pitch: number;
   /** Seconds from the start of the sound. */
@@ -10,17 +7,16 @@ export interface Note {
   readonly seconds: number;
 }
 
-const chord = (at: number, seconds: number): Note[] => CHORD.map((pitch) => ({pitch, at, seconds}));
+const chord = (voices: number, seconds: number): Note[] =>
+  STEPS.slice(0, voices).map((pitch) => ({pitch, at: 0, seconds}));
 
 /** Both devices play this at the same moment when they are connected. */
-export const CONNECTED: readonly Note[] = chord(0, 2.4);
+export const CONNECTED: readonly Note[] = chord(4, 2.4);
 
-/** One step up for every code read, and the chord once the message is whole. */
+/** One step up for every code read. The last one gathers the steps before it into a chord of three or four voices. */
 export function readingNotes(received: number, whole: boolean): Note[] {
-  const step: Note = {pitch: STEPS[Math.min(received, STEPS.length) - 1] ?? STEPS[0], at: 0, seconds: 0.7};
-  if (!whole) return [step];
-  // The fourth step completes the chord. After more codes than that, the chord itself is the next sound.
-  return received > CHORD.length ? chord(0, 1.2) : [step, ...chord(STEP_SECONDS, 1.2)];
+  if (whole) return chord(Math.min(4, Math.max(3, received - 1)), 1.2);
+  return [{pitch: STEPS[Math.min(received, STEPS.length) - 1] ?? STEPS[0], at: 0, seconds: 0.7}];
 }
 
 /** Long enough for the word to reach the other device, too short to be felt as a delay. */
