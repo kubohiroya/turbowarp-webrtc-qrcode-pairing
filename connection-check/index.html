@@ -1,10 +1,10 @@
 <!doctype html>
-<html lang="ja">
+<html lang="en">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="robots" content="noindex">
-  <title>2台の端末の接続確認</title>
+  <title data-text="checkTitle"></title>
   <style>
     :root { color-scheme: light dark; font-family: system-ui, sans-serif; line-height: 1.5; }
     body { margin: 0; }
@@ -39,36 +39,36 @@
 <body>
 <main>
   <header>
-  <h1>2台の端末の接続確認</h1>
-  <p>2台の端末が、QRコードを読み合うだけで直接つながるかを確かめます。次の2つのつなぎ方から、どちらかを選んでください。</p>
+  <h1 data-text="checkTitle"></h1>
+  <p data-text="checkIntro"></p>
   </header>
   <div id="modes">
     <section class="mode" aria-labelledby="rear">
-      <h2 id="rear">背面カメラ併用モード</h2>
+      <h2 id="rear" data-text="rearMode"></h2>
       <div class="scene" id="rear-scene"></div>
       <dl>
-        <div class="row"><dt>向いている端末</dt><dd>スマートフォンやタブレットを、手に持って使うとき</dd></div>
-        <div class="row"><dt>つなぎ方</dt><dd>1台がQRコードを見せ、もう1台が撮影する。次に、役割を入れ替えてもう一度行う</dd></div>
-        <div class="row"><dt>操作</dt><dd>画面の案内に沿って、ボタンで進む</dd></div>
-        <div class="row"><dt>始め方</dt><dd>1台だけで始める。相手は、表示されたQRコードを読んでページを開く</dd></div>
+        <div class="row"><dt data-text="suitedTo"></dt><dd data-text="rearSuitedTo"></dd></div>
+        <div class="row"><dt data-text="howItConnects"></dt><dd data-text="rearHow"></dd></div>
+        <div class="row"><dt data-text="whatYouDo"></dt><dd data-text="rearDo"></dd></div>
+        <div class="row"><dt data-text="howToStart"></dt><dd data-text="rearStart"></dd></div>
       </dl>
-      <a href="./rear/">背面カメラ併用モードを開く</a>
+      <a href="./rear/" data-text="openRearMode"></a>
     </section>
     <section class="mode" aria-labelledby="face">
-      <h2 id="face">前面カメラ向かい合わせモード</h2>
+      <h2 id="face" data-text="faceMode"></h2>
       <div class="scene" id="face-scene"></div>
       <dl>
-        <div class="row"><dt>向いている端末</dt><dd>ノートPCや、スタンドで立てたタブレットを、机に置いて使うとき</dd></div>
-        <div class="row"><dt>つなぎ方</dt><dd>2台の画面を向かい合わせ、同時にQRコードを見せ合う</dd></div>
-        <div class="row"><dt>操作</dt><dd>位置を合わせたら、あとは自動で進む</dd></div>
-        <div class="row"><dt>始め方</dt><dd>2台とも、このモードを開いて始める</dd></div>
+        <div class="row"><dt data-text="suitedTo"></dt><dd data-text="faceSuitedTo"></dd></div>
+        <div class="row"><dt data-text="howItConnects"></dt><dd data-text="faceHow"></dd></div>
+        <div class="row"><dt data-text="whatYouDo"></dt><dd data-text="faceDo"></dd></div>
+        <div class="row"><dt data-text="howToStart"></dt><dd data-text="faceStart"></dd></div>
       </dl>
-      <a href="./face/">前面カメラ向かい合わせモードを開く</a>
+      <a href="./face/" data-text="openFaceMode"></a>
     </section>
   </div>
   <figure id="share">
-    <figcaption>このページを他のデバイスで開く</figcaption>
-    <div id="share-code" role="img" aria-label="このページのアドレスのQRコード"></div>
+    <figcaption data-text="openElsewhere"></figcaption>
+    <div id="share-code" role="img" data-label="pageAddressCode"></div>
   </figure>
 </main>
   <script type="module" src="./src/top.ts"></script>

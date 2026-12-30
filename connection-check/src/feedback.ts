@@ -4,15 +4,15 @@ const ALL = [120, 60, 120, 60, 120, 60, 240];
 const FLASH_ONE_MS = 150;
 const FLASH_ALL_MS = 300;
 
-export type Vibration = '受け付けられた' | '断られた' | '使えない';
+export type Vibration = 'accepted' | 'refused' | 'unsupported';
 
 /**
  * A browser accepts the call even on a computer that has nothing to vibrate.
  * Browsers without the API, such as Safari, are told apart from ones that refuse it before a tap.
  */
 export function vibrate(all: boolean, device: {vibrate?: (pattern: number | number[]) => boolean} = navigator): Vibration {
-  if (typeof device.vibrate !== 'function') return '使えない';
-  return device.vibrate(all ? ALL : ONE) ? '受け付けられた' : '断られた';
+  if (typeof device.vibrate !== 'function') return 'unsupported';
+  return device.vibrate(all ? ALL : ONE) ? 'accepted' : 'refused';
 }
 
 /** Lights the edge of the screen, which works on every device. Codes arrive slowly enough not to flicker. */

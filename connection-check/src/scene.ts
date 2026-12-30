@@ -1,3 +1,5 @@
+import {messages} from './i18n.js';
+
 /**
  * A picture of one device showing its code to the camera of the other.
  * You are always on the left, so that only what each side does changes.
@@ -28,12 +30,12 @@ export function scene(showing: 'you' | 'they'): string {
     <ellipse cx="221" cy="72" rx="5" ry="12" fill="#38bdf8" stroke="#0f172a" stroke-width="2"/>
     <ellipse cx="219.5" cy="67" rx="1.3" ry="3.5" fill="#fff"/>`;
   const label = (x: number, name: string, action: string): string =>
-    `<text x="${x}" y="122" text-anchor="middle" font-size="13" font-weight="700" fill="currentColor">${name}：${action}</text>`;
-  const [you, they] = showing === 'you' ? ['QRコードを見せる', 'カメラで撮影'] : ['カメラで撮影', 'QRコードを見せる'];
-  return `<svg viewBox="0 22 364 106" role="img" aria-label="あなたが${you}、相手が${they}">
+    `<text x="${x}" y="122" text-anchor="middle" font-size="13" font-weight="700" fill="currentColor">${messages.sceneCaption(name, action)}</text>`;
+  const [you, they] = showing === 'you' ? [messages.sceneShow, messages.sceneScan] : [messages.sceneScan, messages.sceneShow];
+  return `<svg viewBox="0 22 364 106" role="img" aria-label="${messages.sceneLabel(you, they)}">
     ${person(40, '#2563eb')}${person(324, '#ea580c')}
     <g${showing === 'you' ? '' : ' transform="matrix(-1 0 0 1 364 0)"'}>${devices}</g>
-    ${label(90, 'あなた', you)}${label(272, '相手', they)}</svg>`;
+    ${label(90, messages.sceneYou, you)}${label(272, messages.sceneOther, they)}</svg>`;
 }
 
 /** Two laptops seen from the side, face to face, so that both keyboards lie between the screens. */
@@ -46,7 +48,7 @@ export function faceScene(): string {
     <path d="M82 108 76 31l6-1 7 76z" fill="#1e293b"/>
     <ellipse cx="85" cy="38" rx="3" ry="6" fill="#38bdf8" stroke="#0f172a" stroke-width="1.5"/>
     <path d="m86.5 50 3.5 38" stroke="#22c55e" stroke-width="4"/>`;
-  return `<svg viewBox="0 10 364 118" role="img" aria-label="2台のノートPCを、キーボードが内側になるように向かい合わせる">
+  return `<svg viewBox="0 10 364 118" role="img" aria-label="${messages.sceneFace}">
     <g>${laptop}</g><g transform="matrix(-1 0 0 1 364 0)">${laptop}</g>
-    <text x="182" y="125" text-anchor="middle" font-size="12" font-weight="700" fill="currentColor">画面どうしを 50cm ほど</text></svg>`;
+    <text x="182" y="125" text-anchor="middle" font-size="12" font-weight="700" fill="currentColor">${messages.sceneDistance}</text></svg>`;
 }

@@ -9,6 +9,9 @@ import {faceScene} from './scene.js';
 import {CameraScanner, nextCamera, type OpenedCamera, type SeenCode} from './scanner.js';
 import {countCandidates} from './signal.js';
 import {labelTurnButton} from './turn-button.js';
+import {messages, translatePage} from './i18n.js';
+
+translatePage();
 
 type Step = 'ready' | 'aligning' | 'exchanging' | 'done';
 
@@ -65,7 +68,7 @@ const page = (): string => location.href;
 function setStep(step: Step, title: string, text: string): void {
   document.body.dataset['step'] = step;
   element('title').textContent = title;
-  back.title = step === 'ready' ? 'つなぎ方を選ぶ画面に戻る' : 'はじめの画面に戻る';
+  back.title = step === 'ready' ? messages.backToModes : messages.backToStart;
   back.setAttribute('aria-label', back.title);
   status.textContent = text;
   banner.hidden = true;
@@ -146,7 +149,7 @@ function showBanner(text: string, failed = false): void {
 /** Nothing is running, and nothing of an earlier attempt is shown. */
 function ready(): void {
   stop();
-  setStep('ready', '2台を向かい合わせに置く', '2台の両方でこのページを開き、それぞれ「はじめる」を押してから、キーボードが内側になるように向かい合わせます。画面は倒さず、まっすぐ立ててください。');
+  setStep('ready', messages.faceTitle, messages.faceIntro);
 }
 
 function render(): void {
@@ -174,8 +177,8 @@ function finish(result: 'connected' | 'failed', text: string, error?: string): v
   if (error) record.error = error;
   stop();
   const connected = result === 'connected';
-  const title = connected ? '接続できました' : '接続できませんでした';
-  setStep('done', '接続', text);
+  const title = connected ? messages.connectedBanner : messages.failedBanner;
+  setStep('done', messages.faceDone, text);
   showBanner(title, !connected);
   render();
 }
@@ -183,7 +186,7 @@ function finish(result: 'connected' | 'failed', text: string, error?: string): v
 function fail(error: unknown): void {
   const reason =
     error instanceof DOMException ? `${error.name}: ${error.message}` : error instanceof Error ? error.message : String(error);
-  finish('failed', `もう一度試すときは、左上の「←」で戻ってください。理由: ${reason}`, reason);
+  finish('failed', messages.faceFailedHelp(reason), reason);
 }
 
 async function openCamera(choice: Parameters<CameraScanner['open']>[0]): Promise<void> {
@@ -191,7 +194,7 @@ async function openCamera(choice: Parameters<CameraScanner['open']>[0]): Promise
   view.classList.toggle('mirror', opened.facingMode !== 'environment');
   turn.hidden = !nextCamera(opened, await cameraIds());
   labelTurnButton(turn, opened);
-  if (record) record.camera = `許可・${opened.facingMode ?? '向き不明'} ${opened.size}`;
+  if (record) record.camera = messages.cameraAllowed(`${opened.facingMode ?? messages.unknownFacing} ${opened.size}`);
 }
 
 async function cameraIds(): Promise<string[]> {
@@ -220,23 +223,23 @@ function update(): void {
   if (phase === 'aligning' || lost) {
     setStep(
       'aligning',
-      lost ? '位置がずれました' : '位置を合わせる',
+      lost ? messages.alignLost : messages.align,
       sees && isSeen
         ? ready
-          ? '始めます。そのまま動かさないでください。'
-          : `互いに読めています。どちらか1台で「接続を開始」を押してください。押さなくても、あと${Math.ceil(remainingMs / 1000)}秒で始まります。`
+          ? messages.aboutToStart
+          : messages.startsIn(Math.ceil(remainingMs / 1000))
         : lost && !sees
-          ? '相手のQRコードが見えなくなりました。向かい合わせに戻すと、続きから始めます。'
+          ? messages.lostHelp
           : tooSmall && sees
-            ? '相手のQRコードが小さく映っています。2台を近づけるか、相手の画面の「＋」で大きくしてください。'
+            ? messages.tooSmall
             : sees
-              ? 'こちらは相手を読めました。この画面が相手のカメラに映るように、向きを合わせてください。'
-              : '2台を向かい合わせ、相手のQRコードが点線の枠に入るようにしてください。合わないときは、相手の画面のQRコードを、指で動かすか小さくします。'
+              ? messages.turnToOther
+              : messages.alignHelp
     );
     return;
   }
   record.times.aligned ??= elapsed();
-  setStep('exchanging', '自動でつないでいます。そのまま動かさずにお待ちください。', '');
+  setStep('exchanging', messages.exchanging, '');
 }
 
 async function start(): Promise<void> {
@@ -257,21 +260,21 @@ async function start(): Promise<void> {
     maxVersion: Number(element<HTMLSelectElement>('max-version').value),
     cameraBeforeCode: true,
     userAgent: navigator.userAgent,
-    camera: '未使用',
+    camera: messages.notUsed,
     lost: 0,
     codeSize: Math.round(size),
     times: {},
     result: 'incomplete'
   };
   const mine = record;
-  setStep('aligning', '位置を合わせる', 'カメラの使用を許可してください。');
+  setStep('aligning', messages.align, messages.allowCamera);
   drawOutline(undefined);
   for (const id of ['i-see', 'they-see']) element(id).classList.remove('done');
   try {
     await openCamera({facingMode: 'user'});
   } catch (error) {
     if (current !== attempt) return;
-    mine.camera = `使えない（${error instanceof DOMException ? error.name : '不明'}）`;
+    mine.camera = messages.cameraRefused(error instanceof DOMException ? error.name : messages.unknown);
     return fail(error);
   }
   if (current !== attempt) return;
@@ -284,7 +287,7 @@ async function start(): Promise<void> {
     () => undefined
   );
   const link = (): CheckPeer => {
-    if (!handshake) throw new Error('手順が始まっていません。');
+    if (!handshake) throw new Error(messages.errNotStarted);
     mine.role = handshake.role;
     peer = createCheckedPeer({
       record: mine,
@@ -295,15 +298,15 @@ async function start(): Promise<void> {
         clearInterval(ticking);
         handshake?.stop();
         scanner.close();
-        setStep('done', '接続', 'つながりました。送受信を確かめています。');
-        showBanner('接続できました');
+        setStep('done', messages.faceDone, messages.faceConnected);
+        showBanner(messages.connectedBanner);
         flash(element('flash'), true);
         mine.vibration = vibrate(true);
         render();
       },
       onMeasured: () => {
         setTimeout(() => {
-          if (current === attempt) finish('connected', '接続と、双方向の送受信に成功しました。');
+          if (current === attempt) finish('connected', messages.faceSucceeded);
         }, 1000);
       },
       onChime: (inMs) =>
@@ -338,7 +341,7 @@ async function start(): Promise<void> {
       if (handshake.phase === 'connecting') {
         clearTimeout(connectTimer);
         connectTimer = setTimeout(
-          () => fail(new Error(`${CONNECT_TIMEOUT_MS / 1000} 秒待ってもつながりませんでした。`)),
+          () => fail(new Error(messages.errTimeout(CONNECT_TIMEOUT_MS / 1000))),
           CONNECT_TIMEOUT_MS
         );
       }
@@ -477,11 +480,11 @@ element('copy').addEventListener('click', async () => {
   const result = element('copy-result');
   try {
     await navigator.clipboard.writeText(output.value);
-    result.textContent = 'コピーしました。';
+    result.textContent = messages.copied;
   } catch {
     output.focus();
     output.select();
-    result.textContent = 'コピーできませんでした。選択した文字を手でコピーしてください。';
+    result.textContent = messages.recordNotCopied;
   }
 });
 

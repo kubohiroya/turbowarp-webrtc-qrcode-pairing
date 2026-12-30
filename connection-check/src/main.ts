@@ -13,6 +13,9 @@ import {scene} from './scene.js';
 import {copySheet, drawSheet} from './sheet.js';
 import {countCandidates} from './signal.js';
 import {labelTurnButton} from './turn-button.js';
+import {messages, translatePage} from './i18n.js';
+
+translatePage();
 
 /**
  * Device 1 goes through screens 1, 3, 4 and 6, and device 2 through 2, 5 and 7.
@@ -20,16 +23,16 @@ import {labelTurnButton} from './turn-button.js';
  */
 type Screen = 1 | 2 | 3 | 4 | 5 | 6 | 7;
 const TITLES: Readonly<Record<Screen, string>> = {
-  1: '画面①：相手にページを開いてもらう',
-  2: '画面②：QRコード(A)を撮影',
-  3: '画面③：QRコード(A)を見せる',
-  4: '画面④：QRコード(B)を撮影',
-  5: '画面⑤：QRコード(B)を見せる',
-  6: '画面⑥：接続',
-  7: '画面⑦：接続'
+  1: messages.title1,
+  2: messages.title2,
+  3: messages.title3,
+  4: messages.title4,
+  5: messages.title5,
+  6: messages.title6,
+  7: messages.title7
 };
 const CODE_INTERVAL_MS = 700;
-/** How long 読み取り完了 stays before the next screen. */
+/** How long the word that all is read stays before the next screen. */
 const DONE_MS = 1000;
 const CONNECT_TIMEOUT_MS = 30_000;
 
@@ -94,7 +97,7 @@ function setScreen(screen: Screen): void {
   element('title').textContent = TITLES[screen];
   if (screen === 1 || screen === 4) element('scene').innerHTML = scene(screen === 1 ? 'you' : 'they');
   const to = previous(screen);
-  const label = to ? `画面${'①②③④⑤⑥⑦'[to - 1]}に戻る` : 'つなぎ方を選ぶ画面に戻る';
+  const label = to ? messages.backToScreen('①②③④⑤⑥⑦'[to - 1] ?? '') : messages.backToModes;
   back.title = label;
   back.setAttribute('aria-label', label);
   banner.hidden = true;
@@ -136,8 +139,8 @@ function finish(result: 'connected' | 'failed', message: string, error?: string)
   stop();
   const connected = result === 'connected';
   setScreen(record.role === 'show' ? 6 : 7);
-  showBanner(connected ? '接続できました' : '接続できませんでした', !connected);
-  say(connected ? message : `${message}もう一度試すときは、左上の「←」で画面①に戻ってください。`);
+  showBanner(connected ? messages.connectedBanner : messages.failedBanner, !connected);
+  say(message);
   element('result').hidden = false;
   render();
 }
@@ -145,7 +148,7 @@ function finish(result: 'connected' | 'failed', message: string, error?: string)
 function fail(error: unknown): void {
   const reason =
     error instanceof DOMException ? `${error.name}: ${error.message}` : error instanceof Error ? error.message : String(error);
-  finish('failed', `理由: ${reason}\n`, reason);
+  finish('failed', messages.failedHelp(reason), reason);
 }
 
 /** A phone is pointed at the other screen; a computer or tablet is faced towards it. */
@@ -170,15 +173,15 @@ async function cameraIds(): Promise<string[]> {
   return devices.filter(({kind}) => kind === 'videoinput').map(({deviceId}) => deviceId);
 }
 
-const describe = ({facingMode, size}: OpenedCamera): string => `${facingMode ?? '向き不明'} ${size}`;
+const describe = ({facingMode, size}: OpenedCamera): string => `${facingMode ?? messages.unknownFacing} ${size}`;
 
 async function openCamera(): Promise<void> {
   if (!record || scanner.isOpen) return;
   try {
-    record.camera = `許可・${describe(await useCamera(chosen ?? defaultCamera()))}`;
+    record.camera = messages.cameraAllowed(describe(await useCamera(chosen ?? defaultCamera())));
     record.times.cameraReady ??= elapsed();
   } catch (error) {
-    record.camera = `使えない（${error instanceof DOMException ? error.name : '不明'}）`;
+    record.camera = messages.cameraRefused(error instanceof DOMException ? error.name : messages.unknown);
     throw error;
   }
 }
@@ -196,7 +199,7 @@ async function turnCamera(): Promise<void> {
     chosen = next;
   } catch {
     if (current !== attempt) return;
-    say('カメラを切り替えられませんでした。元のカメラに戻します。');
+    say(messages.cameraNotTurned);
     try {
       await useCamera(before.deviceId ? {deviceId: {exact: before.deviceId}} : defaultCamera());
     } catch (error) {
@@ -226,7 +229,7 @@ function drawSvg(source: string): void {
 function showPageLink(): void {
   const address = readerLink(location.href, ice.value === 'stun' ? 'stun' : 'lan');
   const [symbol, ...rest] = createStructuredAppend(address, {level: 'M', maxVersion: 40});
-  if (!symbol || rest.length) throw new Error('ページを開く QR を作れませんでした。');
+  if (!symbol || rest.length) throw new Error(messages.errPageCode);
   drawSvg(symbol.toSvg());
   element('address').textContent = address;
 }
@@ -256,11 +259,11 @@ async function makeCodes(payload: string, kind: QrMessageKind, reply?: PairingMe
   drawCode = (): void => {
     if (sheet && showSheet.checked) {
       if (sheet.parentNode !== code) code.replaceChildren(sheet);
-      codeCount.textContent = `全${codes.svgs.length}枚`;
+      codeCount.textContent = messages.codesInAll(codes.svgs.length);
       return;
     }
     drawSvg(codes.svgs[index] ?? '');
-    codeCount.textContent = `${index + 1} / ${codes.svgs.length} 枚目`;
+    codeCount.textContent = messages.codeOf(index + 1, codes.svgs.length);
     index = (index + 1) % codes.svgs.length;
   };
   drawCode();
@@ -279,8 +282,8 @@ async function readMessage(kind: QrMessageKind, replyTo = ''): Promise<PairingMe
     if (received && record) record.times.firstCodeRead ??= elapsed();
     if (message) {
       drawProgress(progress, required, []);
-      showBanner('読み取り完了');
-      say(kind === 'offer' ? '画面⑤に進みます。' : '画面⑥に進みます。');
+      showBanner(messages.allRead);
+      say(kind === 'offer' ? messages.goingTo5 : messages.goingTo6);
       signal(true);
       void chime.play(readingNotes(required, true));
       if (record) {
@@ -290,7 +293,7 @@ async function readMessage(kind: QrMessageKind, replyTo = ''): Promise<PairingMe
       }
     } else if (received !== seen) {
       drawProgress(progress, required, missing);
-      if (received) say(`${required}枚中${received}枚を読み取りました。そのまま映してください。`);
+      if (received) say(messages.readSoFar(received, required));
       if (received > seen) {
         signal(false);
         void chime.play(readingNotes(received, false));
@@ -304,8 +307,8 @@ async function readMessage(kind: QrMessageKind, replyTo = ''): Promise<PairingMe
 
 function showConnected(screen: 6 | 7): void {
   setScreen(screen);
-  showBanner('接続できました');
-  say('送受信を確かめています。');
+  showBanner(messages.connectedBanner);
+  say(messages.checking);
 }
 
 function playChime(inMs: number): void {
@@ -318,7 +321,7 @@ function playChime(inMs: number): void {
 }
 
 function createPeer(role: Role, current: number): CheckPeer {
-  if (!record) throw new Error('記録がありません。');
+  if (!record) throw new Error(messages.errNoRecord);
   return createCheckedPeer({
     record,
     elapsed,
@@ -334,9 +337,9 @@ function createPeer(role: Role, current: number): CheckPeer {
       } else if (document.body.dataset['screen'] === '6') showConnected(6);
     },
     onMeasured: () => {
-      say('送受信を確認しました。');
+      say(messages.checkedBothWays);
       setTimeout(() => {
-        if (current === attempt) finish('connected', '双方向の送受信に成功しました。');
+        if (current === attempt) finish('connected', messages.succeeded);
       }, 1000);
     },
     onChime: playChime,
@@ -364,7 +367,7 @@ function begin(role: Role): number {
     maxVersion: 15,
     cameraBeforeCode: true,
     userAgent: navigator.userAgent,
-    camera: '未使用',
+    camera: messages.notUsed,
     times: {},
     result: 'incomplete'
   };
@@ -386,7 +389,7 @@ function readSettings(): void {
 function screen1(): void {
   begin('show');
   setScreen(1);
-  say(['相手のカメラアプリで、このQRコードを読む', '相手に画面②が出たら、「次へ」を押す']);
+  say([messages.step1Scan, messages.step1Next]);
   showPageLink();
 }
 
@@ -400,11 +403,11 @@ function restart(): void {
 async function screen2(): Promise<void> {
   const current = begin('read');
   setScreen(2);
-  say('カメラの使用を許可してください。');
+  say(messages.allowCamera);
   try {
     await openCamera();
     if (current !== attempt) return;
-    say('相手の画面③のQRコードを映してください。読み終わると自動で進みます。');
+    say(messages.scan3);
     const offer = await readMessage('offer');
     if (current !== attempt || !offer) return;
     peer = createPeer('read', current);
@@ -412,7 +415,7 @@ async function screen2(): Promise<void> {
     if (current !== attempt) return;
     scanner.close();
     setScreen(5);
-    say(['相手に「カメラを起動（画面④を開く）」を押してもらう', 'このQRコードを、相手のカメラに見せる']);
+    say([messages.askToStartCamera, messages.showCode]);
     await makeCodes(answer, 'answer', offer);
   } catch (error) {
     if (current === attempt) fail(error);
@@ -430,11 +433,11 @@ async function screen3(): Promise<void> {
   try {
     if (record.cameraBeforeCode) {
       // Without this, browsers hide this device's address, and some networks then cannot connect.
-      say('カメラの使用を許可してください。画面④で使います。');
+      say(messages.allowCameraFor4);
       await openCamera();
       if (current !== attempt) return;
     }
-    say('QRコードを作っています。');
+    say(messages.makingCodes);
     peer = createPeer('show', current);
     const offer = await peer.createOffer();
     if (current !== attempt) return;
@@ -452,9 +455,9 @@ function showCodesAgain(): void {
   setScreen(3);
   toCamera.disabled = false;
   say([
-    ...(swapped ? ['相手に「役割を交代（画面②を開く）」を押してもらう'] : []),
-    'このQRコードを、相手のカメラに見せる',
-    '相手が画面⑤に変わったら、「カメラを起動」を押す'
+    ...(swapped ? [messages.askToSwitch] : []),
+    messages.showCode,
+    messages.thenStartCamera
   ]);
 }
 
@@ -463,16 +466,16 @@ async function screen4(): Promise<void> {
   if (!record) return;
   record.times.codeHidden = elapsed();
   setScreen(4);
-  say('カメラを起動しています。');
+  say(messages.startingCamera);
   try {
     await openCamera();
     if (current !== attempt || document.body.dataset['screen'] !== '4') return;
-    say('相手の画面⑤のQRコードを映してください。読み終わると自動で進みます。');
+    say(messages.scan5);
     const answer = await readMessage('answer', offerId);
     if (current !== attempt || !answer) return;
     scanner.close();
     connectTimer = setTimeout(
-      () => fail(new Error(`${CONNECT_TIMEOUT_MS / 1000} 秒待ってもつながりませんでした。`)),
+      () => fail(new Error(messages.errTimeout(CONNECT_TIMEOUT_MS / 1000))),
       CONNECT_TIMEOUT_MS
     );
     await Promise.all([peer?.acceptAnswer(answer.payload), wait(DONE_MS)]);
@@ -481,7 +484,7 @@ async function screen4(): Promise<void> {
     if (record.times.connected !== undefined) showConnected(6);
     else {
       setScreen(6);
-      say('相手とつないでいます。');
+      say(messages.connecting);
     }
   } catch (error) {
     // Going back to screen 3 closes the camera, which ends a request for it.
@@ -517,9 +520,9 @@ element('copy-code').addEventListener('click', async () => {
   if (!sheet) return;
   try {
     await copySheet(sheet);
-    copyCodeResult.textContent = 'コピーしました。';
+    copyCodeResult.textContent = messages.copied;
   } catch {
-    copyCodeResult.textContent = 'コピーできませんでした。撮影して渡してください。';
+    copyCodeResult.textContent = messages.codeNotCopied;
   }
 });
 network.addEventListener('input', render);
@@ -528,12 +531,12 @@ element('copy').addEventListener('click', async () => {
   const result = element('copy-result');
   try {
     await navigator.clipboard.writeText(output.value);
-    result.textContent = 'コピーしました。';
+    result.textContent = messages.copied;
   } catch {
     element<HTMLDetailsElement>('record-box').open = true;
     output.focus();
     output.select();
-    result.textContent = 'コピーできませんでした。選択した文字を手でコピーしてください。';
+    result.textContent = messages.recordNotCopied;
   }
 });
 

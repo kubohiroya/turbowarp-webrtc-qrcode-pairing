@@ -1,6 +1,7 @@
 import {LEAD_MS} from './chime.js';
 import {CheckPeer} from './peer.js';
 import type {CheckRecord} from './record.js';
+import {messages} from './i18n.js';
 
 export interface CheckedPeerOptions {
   readonly record: CheckRecord;
@@ -63,9 +64,9 @@ export function createCheckedPeer(options: CheckedPeerOptions): CheckPeer {
     },
     onState: (state) => {
       if (!options.current()) return;
-      if (state === 'failed') options.onFail(new Error('端末同士の通信がつながりませんでした（ICE failed）。'));
+      if (state === 'failed') options.onFail(new Error(messages.errNoIce));
       else if ((state === 'disconnected' || state === 'closed') && record.times.connected !== undefined && !record.times.finished) {
-        options.onFail(new Error('送受信の確認中に接続が切れました。'));
+        options.onFail(new Error(messages.errClosed));
       }
     }
   });
