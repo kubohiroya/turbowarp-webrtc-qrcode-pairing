@@ -7,6 +7,27 @@ prepareZXingModule({overrides: {locateFile: () => wasmUrl}});
 const POLL_MS = 100;
 const MAX_EDGE = 1280;
 
+export type CameraChoice = {facingMode: 'user' | 'environment'} | {deviceId: {exact: string}};
+
+export interface OpenedCamera {
+  /** Phones and tablets tell which way a camera faces; computers usually do not. */
+  readonly facingMode: string | undefined;
+  readonly deviceId: string | undefined;
+  /** May hold a person's name, such as that of a phone used as a camera, so it is never recorded. */
+  readonly label: string;
+  readonly size: string;
+}
+
+/** The camera after the current one: the other way round on a phone, the next in the list on a computer. */
+export function nextCamera(current: OpenedCamera, devices: readonly string[]): CameraChoice | undefined {
+  if (devices.length < 2) return undefined;
+  if (current.facingMode === 'user' || current.facingMode === 'environment') {
+    return {facingMode: current.facingMode === 'user' ? 'environment' : 'user'};
+  }
+  const next = devices[(devices.indexOf(current.deviceId ?? '') + 1) % devices.length];
+  return next ? {deviceId: {exact: next}} : undefined;
+}
+
 export class CameraScanner {
   private stream: MediaStream | undefined;
   /** Changes when a scan starts or the scanner closes. */
@@ -22,16 +43,15 @@ export class CameraScanner {
   }
 
   /**
-   * Opens a camera in place of the current one and returns a description of it
-   * for the record. A running scan goes on with the new camera.
+   * Opens a camera in place of the current one. A running scan goes on with the new camera.
    */
-  public async open(facingMode: string): Promise<string> {
+  public async open(choice: CameraChoice): Promise<OpenedCamera> {
     // Phones let a page use only one camera at a time, so the old one goes first.
     this.release();
     const request = this.request;
     const stream = await navigator.mediaDevices.getUserMedia({
       audio: false,
-      video: {facingMode, width: {ideal: 1280}, height: {ideal: 720}}
+      video: {...choice, width: {ideal: 1280}, height: {ideal: 720}}
     });
     if (request !== this.request) {
       for (const track of stream.getTracks()) track.stop();
@@ -40,8 +60,14 @@ export class CameraScanner {
     this.stream = stream;
     this.video.srcObject = stream;
     await this.video.play();
-    const facing = stream.getVideoTracks()[0]?.getSettings().facingMode ?? '向き不明';
-    return `${facing} ${this.video.videoWidth}×${this.video.videoHeight}`;
+    const track = stream.getVideoTracks()[0];
+    const {facingMode, deviceId} = track?.getSettings() ?? {};
+    return {
+      facingMode,
+      deviceId,
+      label: track?.label ?? '',
+      size: `${this.video.videoWidth}×${this.video.videoHeight}`
+    };
   }
 
   /** Reads codes until `onRead` returns true, or scanning is stopped. */

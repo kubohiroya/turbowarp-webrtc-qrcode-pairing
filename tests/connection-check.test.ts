@@ -4,6 +4,7 @@ import {MessageCollector, type CodeRead} from '../connection-check/src/collect.j
 import {vibrate} from '../connection-check/src/feedback.js';
 import {parseReaderLink, readerLink} from '../connection-check/src/link.js';
 import {formatRecord, median, type CheckRecord} from '../connection-check/src/record.js';
+import {nextCamera, type OpenedCamera} from '../connection-check/src/scanner.js';
 import {countCandidates, decodeSignal, encodeSignal} from '../connection-check/src/signal.js';
 import {createPairingCodes, type PairingCodes} from '../src/qr/courier.js';
 
@@ -162,7 +163,7 @@ describe('link for the second device', () => {
     const collector = new MessageCollector('offer');
     const bytes = symbols[0]!.bytes;
     expect(await collector.add({bytes, sequenceIndex: -1, sequenceSize: -1, sequenceId: ''})).toBeUndefined();
-    expect(collector.progress).toEqual({received: 0, required: 0});
+    expect(collector.progress).toMatchObject({received: 0, required: 0});
   });
 });
 
@@ -183,5 +184,35 @@ describe('telling the user that codes were read', () => {
   it('tells a browser without vibration from one that refuses it', () => {
     expect(vibrate(true, {})).toBe('使えない');
     expect(vibrate(true, {vibrate: () => false})).toBe('断られた');
+  });
+});
+
+describe('changing the camera', () => {
+  const opened: OpenedCamera = {facingMode: undefined, deviceId: 'a', label: '', size: ''};
+
+  it('turns round on a phone, whatever number of cameras it has', () => {
+    const devices = ['front', 'back', 'wide'];
+    expect(nextCamera({...opened, facingMode: 'environment'}, devices)).toEqual({facingMode: 'user'});
+    expect(nextCamera({...opened, facingMode: 'user'}, devices)).toEqual({facingMode: 'environment'});
+  });
+
+  it('goes through all cameras of a computer and back to the first', () => {
+    expect(nextCamera(opened, ['a', 'b'])).toEqual({deviceId: {exact: 'b'}});
+    expect(nextCamera({...opened, deviceId: 'b'}, ['a', 'b'])).toEqual({deviceId: {exact: 'a'}});
+  });
+
+  it('offers nothing where there is only one', () => {
+    expect(nextCamera(opened, ['a'])).toBeUndefined();
+  });
+});
+
+describe('progress of reading', () => {
+  it('tells which codes are still missing, not only how many', async () => {
+    const codes = await createPairingCodes('x'.repeat(900), {kind: 'offer', senderPeerId: 'a', targetPeerId: 'b', maxVersion: 10});
+    const collector = new MessageCollector('offer');
+    await collector.add(reads(codes)[1]!);
+    expect(collector.progress.received).toBe(1);
+    expect(collector.progress.missing).not.toContain(1);
+    expect(collector.progress.missing).toContain(0);
   });
 });

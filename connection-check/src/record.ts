@@ -34,6 +34,7 @@ export interface CheckRecord {
     pageLinkDone?: number;
     cameraReady?: number;
     codeShown?: number;
+    codeHidden?: number;
     firstCodeRead?: number;
     codeRead?: number;
     connected?: number;
@@ -82,6 +83,7 @@ export function formatRecord(record: CheckRecord, network: string, note: string)
     ['ページを開く QR から進むまで', seconds(record.times.pageLinkDone)],
     ['カメラが映るまで', seconds(record.times.cameraReady)],
     ['QR を表示するまで', seconds(record.times.codeShown)],
+    ['QR の表示を終えるまで', seconds(record.times.codeHidden)],
     ['相手の QR の1枚目を読むまで', seconds(record.times.firstCodeRead)],
     ['相手の QR を読み終えるまで', seconds(record.times.codeRead)],
     ['1枚目から読み終えるまでの時間', seconds(between(record.times.firstCodeRead, record.times.codeRead))],

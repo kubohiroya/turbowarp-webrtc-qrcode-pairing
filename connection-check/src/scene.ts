@@ -1,0 +1,37 @@
+/**
+ * A picture of one device showing its code to the camera of the other.
+ * You are always on the left, so that only what each side does changes.
+ */
+export function scene(showing: 'you' | 'they'): string {
+  const person = (x: number, color: string): string =>
+    `<g fill="${color}"><circle cx="${x}" cy="42" r="14"/><path d="M${x - 24} 104v-22a24 24 0 0 1 48 0v22z"/></g>`;
+  const code = (x: number, y: number, unit: number): string =>
+    [[0, 0], [5, 0], [0, 5]]
+      .map(
+        ([a = 0, b = 0]) =>
+          // A ring with a dot in it, as in the corners of a real code.
+          `<path fill-rule="evenodd" d="M${x + a * unit} ${y + b * unit}h${3 * unit}v${3 * unit}h-${3 * unit}zm${unit * 0.6} ${unit * 0.6}v${unit * 1.8}h${unit * 1.8}v-${unit * 1.8}z"/>` +
+          `<path d="M${x + (a + 1.1) * unit} ${y + (b + 1.1) * unit}h${unit * 0.8}v${unit * 0.8}h-${unit * 0.8}z"/>`
+      )
+      .concat([[4, 1], [4, 4], [6, 4], [5, 5], [7, 6], [4, 7], [6, 7], [1, 4]]
+        .map(([a = 0, b = 0]) => `<path d="M${x + a * unit} ${y + b * unit}h${unit}v${unit}h-${unit}z"/>`))
+      .join('');
+  // What the camera sees starts as a point at its lens and widens towards the code.
+  // Drawn with the showing side on the left, and turned over when that is the other person.
+  const devices = `
+    <path d="M222 72 152 40v62z" fill="#22c55e" opacity=".3"/>
+    <rect x="84" y="40" width="66" height="62" rx="6" fill="#fff" stroke="#334155" stroke-width="4"/>
+    <g fill="#111">${code(97, 51, 5)}</g>
+    <rect x="236" y="36" width="44" height="72" rx="7" fill="#1e293b" stroke="#64748b" stroke-width="3"/>
+    <rect x="243" y="54" width="30" height="36" fill="#fff"/><g fill="#111">${code(246, 60, 3)}</g>
+    <path d="M235 62h-5v-3h-9v26h9v-3h5z" fill="#1e293b" stroke="#64748b" stroke-width="2" stroke-linejoin="round"/>
+    <ellipse cx="221" cy="72" rx="5" ry="12" fill="#38bdf8" stroke="#0f172a" stroke-width="2"/>
+    <ellipse cx="219.5" cy="67" rx="1.3" ry="3.5" fill="#fff"/>`;
+  const label = (x: number, name: string, action: string): string =>
+    `<text x="${x}" y="122" text-anchor="middle" font-size="13" font-weight="700" fill="currentColor">${name}：${action}</text>`;
+  const [you, they] = showing === 'you' ? ['QRコードを見せる', 'カメラで撮影'] : ['カメラで撮影', 'QRコードを見せる'];
+  return `<svg viewBox="0 22 364 106" role="img" aria-label="あなたが${you}、相手が${they}">
+    ${person(40, '#2563eb')}${person(324, '#ea580c')}
+    <g${showing === 'you' ? '' : ' transform="matrix(-1 0 0 1 364 0)"'}>${devices}</g>
+    ${label(90, 'あなた', you)}${label(272, '相手', they)}</svg>`;
+}

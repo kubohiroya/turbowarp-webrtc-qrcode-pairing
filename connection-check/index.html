@@ -7,123 +7,99 @@
   <meta name="robots" content="noindex">
   <title>2台の端末の接続確認</title>
   <style>
-    :root { font-family: system-ui, sans-serif; line-height: 1.6; }
-    body { margin: 0 auto; max-width: 60rem; padding: 1rem; }
-    h1 { font-size: 1.4rem; margin: 0 0 .5rem; }
+    :root { font-family: system-ui, sans-serif; line-height: 1.5; }
+    body { margin: 0; }
+    main { box-sizing: border-box; display: flex; flex-direction: column; gap: .5rem; margin: 0 auto; max-width: 48rem; min-height: 100vh; min-height: 100svh; padding: .75rem 1rem; }
+    main > * { margin: 0; }
+    h1 { font-size: 1.25rem; line-height: 1.35; }
     button, select, input, textarea { font: inherit; }
     button { min-height: 3rem; padding: .5rem 1.25rem; }
+    button.main { background: #1d4ed8; border: 0; border-radius: .5rem; color: #fff; font-weight: 700; }
+    button.link { background: none; border: 0; color: inherit; min-height: 2.5rem; padding: 0; text-decoration: underline; }
     select { max-width: 100%; }
     label { display: block; margin: .5rem 0; }
     [hidden] { display: none !important; }
     textarea, input[type="text"] { box-sizing: border-box; width: 100%; }
-    #status { font-size: 1.15rem; font-weight: 600; min-height: 1.6em; }
-    #code { aspect-ratio: 1; background: #fff; margin: 0 auto; max-width: 70vh; max-width: 70svh; }
-    /* The code for the page is a coarse one, so it leaves room for the button that moves on. */
-    [data-view="page"] #code { max-width: 45vh; max-width: 45svh; }
-    #code svg, #code canvas { display: block; height: 100%; object-fit: contain; width: 100%; }
-    #code-count { margin: .25rem 0; overflow-wrap: anywhere; min-height: 1.6em; text-align: center; }
-    #camera { background: #000; display: block; height: 60vh; height: 60svh; object-fit: contain; width: 100%; }
+    #scene svg { display: block; margin: 0 auto; max-height: 8.5rem; max-width: 100%; }
+    #status { font-size: 1.1rem; font-weight: 600; }
+    /* The code or the camera takes whatever room the rest leaves. */
+    #code, #view { flex: 1 1 0; min-height: 13rem; position: relative; }
+    #code > *, #camera { height: 100%; inset: 0; object-fit: contain; position: absolute; width: 100%; }
+    #view { background: #000; }
     /* The user's own side moves like a mirror, which makes it easier to aim. Reading is not affected. */
     #camera.mirror { transform: scaleX(-1); }
-    #controls { align-items: center; display: flex; flex-wrap: wrap; gap: .5rem 1rem; }
-    #controls label { margin: 0; }
-    body[data-step="running"] #setup, body:not([data-step="running"]) #running { display: none; }
-    body:not([data-step="done"]) #result { display: none; }
-
-    [data-step="running"] :is(h1, #intro) { display: none; }
-    /* Only what the current step needs is shown, so that it fits a phone's screen. */
-    #banner { background: #15803d; border-radius: .5rem; color: #fff; font-size: 2rem; font-weight: 700; line-height: 1.3; margin: 0 0 .5rem; padding: .5rem 1rem; text-align: center; }
+    #code-count { font-size: 1.25rem; font-weight: 700; overflow-wrap: anywhere; text-align: center; }
+    [data-screen="1"] #code-count { font-size: .8rem; font-weight: 400; }
+    /* A coarse code, still easy to read when small, so that the button stays in sight. */
+    [data-screen="1"] #code { min-height: 11rem; }
+    @media (max-width: 30rem) { h1 { font-size: 1.1rem; } #status { font-size: 1rem; } }
+    #banner { background: #15803d; border-radius: .5rem; color: #fff; font-size: 2rem; font-weight: 700; line-height: 1.3; padding: .5rem 1rem; text-align: center; }
+    #banner.failed { background: #b91c1c; }
     #flash { border: 1.25rem solid #22c55e; inset: 0; opacity: 0; pointer-events: none; position: fixed; z-index: 1; }
-    #progress { display: flex; gap: .5rem; margin: 0 0 .5rem; }
-    #progress:empty { display: none; }
-    #progress span { border: 2px solid #15803d; border-radius: .25rem; box-sizing: border-box; flex: 1; height: 2rem; }
-    #progress span.read { background: #22c55e; }
-    #code.done { align-items: center; background: #15803d; color: #fff; display: flex; font-size: 1.75rem; font-weight: 700; justify-content: center; text-align: center; }
-    #stage { display: grid; gap: .5rem 1rem; grid-template-columns: minmax(0, 1fr); }
-    [data-view="camera"] #code-panel, [data-view="camera"] #share,
-    [data-role="read"][data-view="code"] #camera, [data-role="read"][data-view="code"] #controls label,
-    [data-view="none"] :is(#code-panel, #camera, #share, #controls label),
-    [data-view="page"] :is(#camera, #share, #controls label, #swap), body:not([data-view="page"]) #next,
-    body:not([data-role="show"]) #swap, [data-view="none"] #swap { display: none; }
-    @media (max-width: 43.99rem) {
-      body { padding: .5rem 1rem; }
-      [data-step="running"] #status { margin: 0 0 .25rem; }
-      /* Codes are read while this device's own are shown, so the camera stays in sight. */
-      [data-role="show"][data-view="code"] #camera { height: 6rem; }
-    }
-    @media (min-width: 44rem) {
-      /* The showing side has room for both at once. */
-      #swap { display: none; }
-      [data-role="show"]:is([data-view="code"], [data-view="camera"]) #stage { grid-template-columns: 1fr 1fr; }
-      [data-role="show"][data-view="camera"] #code-panel { display: block; }
-      [data-role="show"][data-view="camera"] #share:not([hidden]) { display: block; }
-    }
+    #progress { gap: .5rem; min-height: 2.25rem; }
+    #progress span { align-items: center; border: 2px solid #15803d; border-radius: .25rem; box-sizing: border-box; display: flex; flex: 1; font-weight: 700; justify-content: center; }
+    #progress span.read { background: #15803d; color: #fff; }
+    #buttons { display: flex; flex-wrap: wrap; gap: .5rem; }
+    #buttons .main { flex: 1 1 16rem; }
+    /* Each part names the screens it belongs to. */
+    [data-on] { display: none; }
+    [data-screen="1"] [data-on~="1"], [data-screen="2"] [data-on~="2"], [data-screen="3"] [data-on~="3"],
+    [data-screen="4"] [data-on~="4"], [data-screen="5"] [data-on~="5"], [data-screen="6"] [data-on~="6"],
+    [data-screen="7"] [data-on~="7"] { display: revert; }
+    [data-screen="2"] #progress, [data-screen="4"] #progress { display: flex; }
   </style>
 </head>
-<body data-step="setup">
-  <h1>2台の端末の接続確認</h1>
-  <p id="intro">同じ部屋の2台で、QR の読み取りから双方向の送受信までを試し、結果を記録します。1台目で「先に見せる」を押すと、2台目でこのページを開くための QR が出ます。</p>
+<body data-screen="1">
+<main>
+  <h1 id="title"></h1>
+  <div id="scene" data-on="1 4"></div>
   <p id="banner" role="status" aria-live="assertive" hidden></p>
   <p id="status" role="status" aria-live="polite"></p>
+  <div id="progress" data-on="2 4" aria-hidden="true"></div>
+  <div id="code" data-on="1 3 5"></div>
+  <p id="code-count" data-on="1 3 5"></p>
+  <div id="view" data-on="2 4"><video id="camera" playsinline muted></video></div>
+  <div id="buttons">
+    <button type="button" class="main" id="next" data-on="1">相手が画面②を表示したら次へ</button>
+    <button type="button" class="main" id="to-camera" data-on="3" disabled>QRコード表示を終了してカメラを起動</button>
+    <button type="button" id="turn" data-on="2 4" hidden></button>
+    <button type="button" id="back" data-on="4">画面③に戻る</button>
+    <button type="button" id="stop" data-on="2 3 4 5">やめる</button>
+    <button type="button" class="main" id="again" data-on="6 7" disabled>画面①に戻る</button>
+  </div>
 
-  <section id="setup">
+  <details id="share" data-on="3">
+    <summary>写真にとって渡す</summary>
     <p>
-      <button type="button" id="show">先に見せる（1台目）</button>
-      <button type="button" id="read">先に読む（2台目）</button>
+      <button type="button" id="copy-code">QRコードをクリップボードにコピー</button>
+      <span id="copy-code-result" role="status" aria-live="polite"></span>
     </p>
-    <details>
-      <summary>条件を変える</summary>
-      <label>QR の細かさ
-        <select id="max-version">
-          <option value="10">粗い（version 10 まで・枚数は多い）</option>
-          <option value="15" selected>標準（version 15 まで）</option>
-          <option value="20">細かい（version 20 まで）</option>
-          <option value="40">できるだけ1枚にまとめる</option>
-        </select>
-      </label>
-      <label><input type="checkbox" id="camera-first" checked> 1台目で、QR を作る前にカメラを許可する</label>
-      <label>つなぎ方（2台とも同じにする）
-        <select id="ice">
-          <option value="lan" selected>同じネットワークの中だけ</option>
-          <option value="stun">STUN も使う（Google の公開サーバーに問い合わせる）</option>
-        </select>
-      </label>
-    </details>
-  </section>
+    <p>このQRコードをあなたのスマートフォンのカメラで撮影をし、撮った写真を、もう1台のパソコンのカメラに見せることもできます</p>
+    <label id="sheet-option"><input type="checkbox" id="show-sheet"> 撮影用に、すべてのQRコードを並べて表示する</label>
+    <p>QRコードには接続情報が入っています。相手の端末以外には渡さないでください。</p>
+  </details>
 
-  <section id="running">
-    <div id="flash" aria-hidden="true"></div>
-    <div id="progress" aria-hidden="true"></div>
-    <div id="stage">
-      <div id="code-panel">
-        <div id="code"></div>
-        <p id="code-count"></p>
-      </div>
-      <video id="camera" playsinline muted></video>
-      <div id="controls">
-        <button type="button" id="next">相手がページを開いたら、接続用の QR に進む</button>
-        <button type="button" id="swap">相手の QR を読む</button>
-        <label>カメラ
-          <select id="facing">
-            <option value="user" selected>画面側</option>
-            <option value="environment">背面</option>
-          </select>
-        </label>
-        <button type="button" id="stop">やめる</button>
-      </div>
-      <div id="share" hidden>
-        <p>
-          <button type="button" id="copy-code">QRコードをクリップボードにコピー</button>
-          <span id="copy-code-result" role="status" aria-live="polite"></span>
-        </p>
-        <p>このQRコードをあなたのスマートフォンのカメラで撮影をし、撮った写真を、もう1台のパソコンのカメラに見せることもできます</p>
-        <label id="sheet-option"><input type="checkbox" id="show-sheet"> 撮影用に、すべてのQRコードを並べて表示する</label>
-        <p>QRコードには接続情報が入っています。相手の端末以外には渡さないでください。</p>
-      </div>
-    </div>
-  </section>
+  <button type="button" class="link" id="read" data-on="1">このデバイスで画面②を開く（カメラアプリで読めないとき）</button>
+  <details data-on="1">
+    <summary>条件を変える</summary>
+    <label>QR の細かさ
+      <select id="max-version">
+        <option value="10">粗い（version 10 まで・枚数は多い）</option>
+        <option value="15" selected>標準（version 15 まで）</option>
+        <option value="20">細かい（version 20 まで）</option>
+        <option value="40">できるだけ1枚にまとめる</option>
+      </select>
+    </label>
+    <label><input type="checkbox" id="camera-first" checked> QR を作る前にカメラを許可する</label>
+    <label>つなぎ方（QR で開いた相手にも伝わる）
+      <select id="ice">
+        <option value="lan" selected>同じネットワークの中だけ</option>
+        <option value="stun">STUN も使う（Google の公開サーバーに問い合わせる）</option>
+      </select>
+    </label>
+  </details>
 
-  <section id="result">
+  <section id="result" data-on="6 7" hidden>
     <h2>記録</h2>
     <label>ネットワーク（例: 学校の Wi-Fi、スマートフォンのテザリング）
       <input type="text" id="network" autocomplete="off">
@@ -134,9 +110,11 @@
     <label>結果
       <textarea id="record" rows="12" readonly></textarea>
     </label>
-    <p><button type="button" id="copy">記録をコピー</button></p>
+    <p><button type="button" id="copy">記録をコピー</button> <span id="copy-result" role="status" aria-live="polite"></span></p>
     <p>記録に IP アドレスと接続情報は含みません。自動で送信もしません。</p>
   </section>
+  <div id="flash" aria-hidden="true"></div>
+</main>
   <script type="module" src="./src/main.ts"></script>
 </body>
 </html>
