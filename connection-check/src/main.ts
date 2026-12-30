@@ -12,6 +12,7 @@ import {CameraScanner, nextCamera, type CameraChoice, type OpenedCamera} from '.
 import {scene} from './scene.js';
 import {copySheet, drawSheet} from './sheet.js';
 import {countCandidates} from './signal.js';
+import {labelTurnButton} from './turn-button.js';
 
 /**
  * Device 1 goes through screens 1, 3, 4 and 6, and device 2 through 2, 5 and 7.
@@ -152,8 +153,7 @@ async function useCamera(choice: CameraChoice): Promise<OpenedCamera> {
   camera.classList.toggle('mirror', next.facingMode !== 'environment');
   const devices = await cameraIds();
   turn.hidden = !nextCamera(next, devices);
-  const name = {user: '前面', environment: '背面'}[next.facingMode ?? ''] ?? next.label;
-  turn.textContent = name ? `カメラを切り替え（今：${name}）` : 'カメラを切り替え';
+  labelTurnButton(turn, next);
   return next;
 }
 

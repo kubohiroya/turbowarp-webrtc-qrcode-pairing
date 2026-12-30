@@ -7,6 +7,7 @@ import {formatRecord, type CheckRecord} from './record.js';
 import {faceScene} from './scene.js';
 import {CameraScanner, nextCamera, type OpenedCamera, type SeenCode} from './scanner.js';
 import {countCandidates} from './signal.js';
+import {labelTurnButton} from './turn-button.js';
 
 type Step = 'ready' | 'aligning' | 'exchanging' | 'done';
 
@@ -27,7 +28,8 @@ const go = element<HTMLButtonElement>('go');
 const output = element<HTMLTextAreaElement>('record');
 const network = element<HTMLInputElement>('network');
 const note = element<HTMLTextAreaElement>('note');
-const scanner = new CameraScanner(element<HTMLVideoElement>('camera'));
+const video = element<HTMLVideoElement>('camera');
+const scanner = new CameraScanner(video);
 // This page always starts with a tap, which is what browsers ask for before they let it sound.
 const chime = new Chime();
 
@@ -114,8 +116,7 @@ async function openCamera(choice: Parameters<CameraScanner['open']>[0]): Promise
   opened = await scanner.open(choice);
   element('view').classList.toggle('mirror', opened.facingMode !== 'environment');
   turn.hidden = !nextCamera(opened, await cameraIds());
-  const name = {user: '前面', environment: '背面'}[opened.facingMode ?? ''] ?? opened.label;
-  turn.textContent = name ? `カメラを切り替え（今：${name}）` : 'カメラを切り替え';
+  labelTurnButton(turn, opened);
   if (record) record.camera = `許可・${opened.facingMode ?? '向き不明'} ${opened.size}`;
 }
 
@@ -126,7 +127,7 @@ async function cameraIds(): Promise<string[]> {
 
 /** Where the other device should be, and where its code is now. */
 function drawOutline(seen: SeenCode | undefined): void {
-  const {width, height} = seen ?? {width: 1280, height: 720};
+  const {width, height} = seen ?? {width: video.videoWidth || 1280, height: video.videoHeight || 720};
   outline.setAttribute('viewBox', `0 0 ${width} ${height}`);
   const side = Math.min(width, height) * 0.9;
   const points = seen?.corners.map(({x, y}) => `${x},${y}`).join(' ');
@@ -339,6 +340,8 @@ async function turnCamera(): Promise<void> {
 
 element('start').addEventListener('click', () => void start());
 element('stop').addEventListener('click', () => finish('incomplete', 'もう一度試すには、下のボタンを押してください。', '利用者が中止'));
+// Another camera, or a phone that was turned round.
+video.addEventListener('resize', () => drawOutline(undefined));
 go.addEventListener('click', () => handshake?.request());
 /** The last move of the focus was made with the keyboard. A browser's own :focus-visible turns true with any key. */
 let tabbed = false;
