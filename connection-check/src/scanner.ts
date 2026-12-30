@@ -9,7 +9,10 @@ const MAX_EDGE = 1280;
 
 export class CameraScanner {
   private stream: MediaStream | undefined;
+  /** Changes when a scan starts or the scanner closes. */
   private generation = 0;
+  /** Changes when a camera is asked for or closed, so that one granted too late is let go. */
+  private request = 0;
   private readonly canvas = document.createElement('canvas');
 
   public constructor(private readonly video: HTMLVideoElement) {}
@@ -18,13 +21,22 @@ export class CameraScanner {
     return this.stream !== undefined;
   }
 
-  /** Opens the camera and returns a description of it for the record. */
+  /**
+   * Opens a camera in place of the current one and returns a description of it
+   * for the record. A running scan goes on with the new camera.
+   */
   public async open(facingMode: string): Promise<string> {
-    this.close();
+    // Phones let a page use only one camera at a time, so the old one goes first.
+    this.release();
+    const request = this.request;
     const stream = await navigator.mediaDevices.getUserMedia({
       audio: false,
       video: {facingMode, width: {ideal: 1280}, height: {ideal: 720}}
     });
+    if (request !== this.request) {
+      for (const track of stream.getTracks()) track.stop();
+      throw new DOMException('Camera request was replaced.', 'AbortError');
+    }
     this.stream = stream;
     this.video.srcObject = stream;
     await this.video.play();
@@ -35,7 +47,7 @@ export class CameraScanner {
   /** Reads codes until `onRead` returns true, or scanning is stopped. */
   public async scan(onRead: (read: CodeRead) => Promise<boolean>): Promise<void> {
     const generation = ++this.generation;
-    while (generation === this.generation && this.stream) {
+    while (generation === this.generation) {
       const image = this.grab();
       if (image) {
         const results = await readBarcodes(image, {formats: ['QRCode'], maxNumberOfSymbols: 16});
@@ -50,6 +62,11 @@ export class CameraScanner {
 
   public close(): void {
     this.generation += 1;
+    this.release();
+  }
+
+  private release(): void {
+    this.request += 1;
     for (const track of this.stream?.getTracks() ?? []) track.stop();
     this.stream = undefined;
     this.video.srcObject = null;
@@ -57,7 +74,7 @@ export class CameraScanner {
 
   private grab(): ImageData | undefined {
     const {videoWidth, videoHeight} = this.video;
-    if (!videoWidth || !videoHeight) return undefined;
+    if (!this.stream || !videoWidth || !videoHeight) return undefined;
     const scale = Math.min(1, MAX_EDGE / Math.max(videoWidth, videoHeight));
     this.canvas.width = Math.round(videoWidth * scale);
     this.canvas.height = Math.round(videoHeight * scale);

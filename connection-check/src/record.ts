@@ -11,6 +11,9 @@ export interface SpeedResult {
 
 export interface CheckRecord {
   readonly startedAt: Date;
+  /** Which attempt this is since the page was opened, and how long after opening it began. */
+  readonly attempt: number;
+  readonly secondsSinceOpened: number;
   readonly role: Role;
   readonly ice: 'lan' | 'stun';
   readonly maxVersion: number;
@@ -24,7 +27,9 @@ export interface CheckRecord {
   candidates?: Partial<Record<CandidateKind, number>>;
   /** Seconds from the start of the attempt. */
   readonly times: {
+    cameraReady?: number;
     codeShown?: number;
+    firstCodeRead?: number;
     codeRead?: number;
     connected?: number;
     finished?: number;
@@ -51,6 +56,7 @@ export function formatRecord(record: CheckRecord, network: string, note: string)
   const results = {connected: '接続成立', failed: '失敗', incomplete: '途中'};
   const rows: [string, string][] = [
     ['日時', record.startedAt.toISOString()],
+    ['開始', `ページを開いてから ${record.secondsSinceOpened.toFixed(1)} 秒後・${record.attempt} 回目`],
     ['結果', results[record.result] + (record.error ? `: ${record.error}` : '')],
     ['この端末の役割', record.role === 'show' ? '先に見せる側' : '先に読む側'],
     ['この端末', record.userAgent],
@@ -67,8 +73,11 @@ export function formatRecord(record: CheckRecord, network: string, note: string)
       record.gatheringCompleted === undefined ? '—' : record.gatheringCompleted ? '完了' : '完了を待たずに進めた'
     ],
     ['使われた経路', record.selectedPair ?? '—'],
+    ['カメラが映るまで', seconds(record.times.cameraReady)],
     ['QR を表示するまで', seconds(record.times.codeShown)],
+    ['相手の QR の1枚目を読むまで', seconds(record.times.firstCodeRead)],
     ['相手の QR を読み終えるまで', seconds(record.times.codeRead)],
+    ['1枚目から読み終えるまでの時間', seconds(between(record.times.firstCodeRead, record.times.codeRead))],
     ['接続するまで', seconds(record.times.connected)],
     ['送受信の確認が終わるまで', seconds(record.times.finished)],
     ['この端末からの送信', speed(record.sent)],
@@ -78,6 +87,10 @@ export function formatRecord(record: CheckRecord, network: string, note: string)
   const cell = (value: string): string =>
     value.trim().replace(/\\/gu, '\\\\').replace(/\|/gu, '\\|').replace(/\s*\n\s*/gu, '<br>') || '—';
   return ['| 項目 | 内容 |', '|---|---|', ...rows.map(([key, value]) => `| ${key} | ${cell(value)} |`)].join('\n');
+}
+
+function between(from: number | undefined, to: number | undefined): number | undefined {
+  return from === undefined || to === undefined ? undefined : to - from;
 }
 
 export function median(values: readonly number[]): number {

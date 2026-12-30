@@ -21,7 +21,9 @@ const facing = element<HTMLSelectElement>('facing');
 const output = element<HTMLTextAreaElement>('record');
 const network = element<HTMLInputElement>('network');
 const note = element<HTMLTextAreaElement>('note');
-const scanner = new CameraScanner(element<HTMLVideoElement>('camera'));
+const swap = element('swap');
+const camera = element<HTMLVideoElement>('camera');
+const scanner = new CameraScanner(camera);
 
 let record: CheckRecord | undefined;
 let peer: CheckPeer | undefined;
@@ -33,11 +35,25 @@ let connectTimer: ReturnType<typeof setTimeout> | undefined;
 let startedAt = 0;
 /** Changes when an attempt starts or ends, so that late callbacks of an old one do nothing. */
 let attempt = 0;
+let attemptsMade = 0;
+/** The camera the user picked, which every later attempt keeps. */
+let chosenFacing: string | undefined;
 
 const elapsed = (): number => (performance.now() - startedAt) / 1000;
 const say = (text: string): void => {
   status.textContent = text;
 };
+
+/** What the screen gives the most room to. */
+function setView(view: 'camera' | 'code' | 'none'): void {
+  document.body.dataset['view'] = view;
+  swap.textContent = view === 'camera' ? '自分の QR を見せる' : '相手の QR を読む';
+}
+
+/** A phone or tablet that reads first is pointed at the other screen, so its back camera is the one to use. */
+function defaultFacing(role: Role): string {
+  return role === 'read' && matchMedia('(pointer: coarse)').matches ? 'environment' : 'user';
+}
 
 function render(): void {
   if (record) output.value = formatRecord(record, network.value, note.value);
@@ -77,11 +93,44 @@ function fail(error: unknown): void {
   finish('failed', `できませんでした: ${reason}`, reason);
 }
 
+async function useCamera(mode: string): Promise<string> {
+  const description = await scanner.open(mode);
+  camera.classList.toggle('mirror', mode === 'user');
+  return description;
+}
+
+/** Changes the camera in the middle of an attempt, without losing what has been read. */
+async function switchCamera(): Promise<void> {
+  chosenFacing = facing.value;
+  if (!record || !scanner.isOpen) return;
+  const current = attempt;
+  const next = facing.value;
+  facing.disabled = true;
+  try {
+    record.camera += ` → ${await useCamera(next)}`;
+  } catch {
+    if (current !== attempt) return;
+    const previous = next === 'user' ? 'environment' : 'user';
+    facing.value = previous;
+    chosenFacing = previous;
+    say('カメラを切り替えられませんでした。元のカメラに戻します。');
+    try {
+      await useCamera(previous);
+    } catch (error) {
+      if (current === attempt) fail(error);
+    }
+  } finally {
+    facing.disabled = false;
+    render();
+  }
+}
+
 async function openCamera(): Promise<void> {
   if (!record || scanner.isOpen) return;
   say('カメラの使用を許可してください。');
   try {
-    record.camera = `許可・${await scanner.open(facing.value)}`;
+    record.camera = `許可・${await useCamera(facing.value)}`;
+    record.times.cameraReady = elapsed();
   } catch (error) {
     record.camera = `使えない（${error instanceof DOMException ? error.name : '不明'}）`;
     throw error;
@@ -138,6 +187,11 @@ async function readMessage(kind: QrMessageKind, replyTo = ''): Promise<PairingMe
   await scanner.scan(async (read) => {
     message = await collector.add(read);
     const {received, required} = collector.progress;
+    if (received && record && record.times.firstCodeRead === undefined) {
+      record.times.firstCodeRead = elapsed();
+      // The other device has moved on to its own code, so this one's is no longer needed.
+      setView('camera');
+    }
     if (required) say(`相手の QR を読んでいます（${received} / ${required} 枚）`);
     if (message && record) {
       record.readCodes = required;
@@ -171,6 +225,7 @@ function createPeer(role: Role, current: number): CheckPeer {
       if (current !== attempt || !record) return;
       clearTimeout(connectTimer);
       clearCodes();
+      setView('none');
       record.result = 'connected';
       record.times.connected = elapsed();
       scanner.close();
@@ -213,8 +268,11 @@ async function start(role: Role): Promise<void> {
   stop();
   const current = attempt;
   startedAt = performance.now();
+  attemptsMade += 1;
   record = {
     startedAt: new Date(),
+    attempt: attemptsMade,
+    secondsSinceOpened: startedAt / 1000,
     role,
     ice: element<HTMLSelectElement>('ice').value === 'stun' ? 'stun' : 'lan',
     maxVersion: Number(element<HTMLSelectElement>('max-version').value),
@@ -226,6 +284,10 @@ async function start(role: Role): Promise<void> {
     result: 'incomplete'
   };
   document.body.dataset['step'] = 'running';
+  document.body.dataset['role'] = role;
+  facing.value = chosenFacing ?? defaultFacing(role);
+  setView(role === 'show' ? 'code' : 'camera');
+  window.scrollTo(0, 0);
   render();
   try {
     if (record.cameraBeforeCode) await openCamera();
@@ -236,7 +298,7 @@ async function start(role: Role): Promise<void> {
       const offerId = await showCodes(await peer.createOffer(), 'offer');
       if (current !== attempt) return;
       await openCamera();
-      say('この QR を相手に見せてください。相手に QR が出たら、カメラに写してください。');
+      say('この QR を相手に見せてください。相手に QR が出たら、カメラで読み取ってください。');
       const answer = await readMessage('answer', offerId);
       if (current !== attempt || !answer) return;
       say('読み取りました。つないでいます。');
@@ -249,6 +311,8 @@ async function start(role: Role): Promise<void> {
       say('読み取りました。返事の QR を作っています。');
       await showCodes(await peer.acceptOffer(offer.payload), 'answer', offer);
       if (current !== attempt) return;
+      setView('code');
+      window.scrollTo(0, 0);
       say('この QR を相手のカメラに見せてください。');
     }
   } catch (error) {
@@ -259,10 +323,10 @@ async function start(role: Role): Promise<void> {
 element('show').addEventListener('click', () => void start('show'));
 element('read').addEventListener('click', () => void start('read'));
 element('stop').addEventListener('click', () => finish('incomplete', 'やめました。', '利用者が中止'));
-facing.addEventListener('change', () => {
-  if (!record || !scanner.isOpen) return;
-  // Restarting only the camera would lose the running scan, so the attempt starts again.
-  void start(record.role);
+facing.addEventListener('change', () => void switchCamera());
+swap.addEventListener('click', () => {
+  setView(document.body.dataset['view'] === 'camera' ? 'code' : 'camera');
+  window.scrollTo(0, 0);
 });
 showSheet.addEventListener('change', () => drawCode?.());
 element('copy-code').addEventListener('click', async () => {
