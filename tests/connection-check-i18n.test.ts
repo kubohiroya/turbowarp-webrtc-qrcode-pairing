@@ -28,6 +28,13 @@ describe('languages of the connection check', () => {
     expect(texts(en)).toHaveLength(texts(ja).length);
   });
 
+  // The other device may speak another language, where the button has another name.
+  it('points to the buttons of the other device without their names', () => {
+    for (const {cannotReadHelp, askToStartCamera, askToSwitch, faceIntro} of [ja, en]) {
+      for (const text of [cannotReadHelp, askToStartCamera, askToSwitch, faceIntro]) expect(text).not.toMatch(/[「"]/u);
+    }
+  });
+
   it.each(['index', 'rear/index', 'face/index'])('names only texts that exist in %s.html', (page) => {
     const html = readFileSync(new URL(`../connection-check/${page}.html`, import.meta.url), 'utf8');
     const keys = [...html.matchAll(/data-(?:text|label)="([^"]*)"/gu)].map(([, key]) => key ?? '');
