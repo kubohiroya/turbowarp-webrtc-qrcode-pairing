@@ -1,6 +1,7 @@
 import {describe, expect, it} from 'vitest';
 import {createStructuredAppend} from '@kubohiroya/qrcode-structured-append';
 import {MessageCollector, type CodeRead} from '../connection-check/src/collect.js';
+import {vibrate} from '../connection-check/src/feedback.js';
 import {parseReaderLink, readerLink} from '../connection-check/src/link.js';
 import {formatRecord, median, type CheckRecord} from '../connection-check/src/record.js';
 import {countCandidates, decodeSignal, encodeSignal} from '../connection-check/src/signal.js';
@@ -162,5 +163,25 @@ describe('link for the second device', () => {
     const bytes = symbols[0]!.bytes;
     expect(await collector.add({bytes, sequenceIndex: -1, sequenceSize: -1, sequenceId: ''})).toBeUndefined();
     expect(collector.progress).toEqual({received: 0, required: 0});
+  });
+});
+
+describe('telling the user that codes were read', () => {
+  it('vibrates longer for a whole message than for one code', () => {
+    const patterns: number[] = [];
+    const device = {
+      vibrate: (pattern: number | number[]) => {
+        patterns.push([pattern].flat().reduce((sum, part) => sum + part, 0));
+        return true;
+      }
+    };
+    expect(vibrate(false, device)).toBe('使えた');
+    expect(vibrate(true, device)).toBe('使えた');
+    expect(patterns[1]).toBeGreaterThan(patterns[0]! * 5);
+  });
+
+  it('tells a browser without vibration from one that refuses it', () => {
+    expect(vibrate(true, {})).toBe('使えない');
+    expect(vibrate(true, {vibrate: () => false})).toBe('断られた');
   });
 });

@@ -2,6 +2,7 @@ import {createStructuredAppend} from '@kubohiroya/qrcode-structured-append';
 import {createPairingCodes} from '../../src/qr/courier.js';
 import type {PairingMessage, QrMessageKind} from '../../src/qr/message.js';
 import {MessageCollector} from './collect.js';
+import {drawProgress, flash, vibrate} from './feedback.js';
 import {parseReaderLink, readerLink} from './link.js';
 import {CheckPeer} from './peer.js';
 import {formatRecord, type CheckRecord, type Role} from './record.js';
@@ -10,10 +11,13 @@ import {copySheet, drawSheet} from './sheet.js';
 import {countCandidates} from './signal.js';
 
 const CODE_INTERVAL_MS = 700;
+const LAMP_MS = 700;
 const CONNECT_TIMEOUT_MS = 30_000;
 
 const element = <T extends HTMLElement>(id: string): T => document.getElementById(id) as T;
 const status = element('status');
+const banner = element('banner');
+const progress = element('progress');
 const code = element('code');
 const codeCount = element('code-count');
 const share = element('share');
@@ -63,6 +67,7 @@ function render(): void {
 }
 
 function clearCodes(): void {
+  code.classList.remove('done');
   clearInterval(codeTimer);
   sheet = undefined;
   drawCode = undefined;
@@ -73,6 +78,8 @@ function clearCodes(): void {
 
 function stop(): void {
   attempt += 1;
+  banner.hidden = true;
+  progress.replaceChildren();
   clearTimeout(connectTimer);
   scanner.close();
   peer?.close();
@@ -86,6 +93,7 @@ function finish(result: CheckRecord['result'], message: string, error?: string):
   if (error) record.error = error;
   stop();
   document.body.dataset['step'] = 'done';
+  if (result === 'connected') showBanner('接続できました');
   say(message);
   render();
 }
@@ -94,6 +102,32 @@ function fail(error: unknown): void {
   const reason =
     error instanceof DOMException ? `${error.name}: ${error.message}` : error instanceof Error ? error.message : String(error);
   finish('failed', `できませんでした: ${reason}`, reason);
+}
+
+function showBanner(text: string): void {
+  banner.textContent = text;
+  banner.hidden = false;
+}
+
+/** Tells the user of one code, or of the whole message, in every way this device allows. */
+function signal(all: boolean): void {
+  flash(element('flash'), all);
+  if (record) record.vibration = vibrate(all);
+  if (!all) return;
+  const current = record;
+  void scanner.lamp(LAMP_MS).then((lit) => {
+    if (!current) return;
+    current.lamp = lit ? '使えた' : '使えない';
+    render();
+  });
+}
+
+/** The other device has read this one's codes, so they need not be held up any longer. */
+function endCodes(): void {
+  clearCodes();
+  code.classList.add('done');
+  code.textContent = '相手の読み取り完了';
+  codeCount.textContent = 'もう見せなくて大丈夫です';
 }
 
 async function useCamera(mode: string): Promise<string> {
@@ -204,6 +238,7 @@ async function showCodes(
 
 async function readMessage(kind: QrMessageKind, replyTo = ''): Promise<PairingMessage | undefined> {
   const collector = new MessageCollector(kind, replyTo);
+  let seen = 0;
   let message: PairingMessage | undefined;
   await scanner.scan(async (read) => {
     message = await collector.add(read);
@@ -212,8 +247,20 @@ async function readMessage(kind: QrMessageKind, replyTo = ''): Promise<PairingMe
       record.times.firstCodeRead = elapsed();
       // The other device has moved on to its own code, so this one's is no longer needed.
       setView('camera');
+      if (kind === 'answer') endCodes();
     }
-    if (required) say(`相手の QR を読んでいます（${received} / ${required} 枚）`);
+    if (received !== seen) {
+      drawProgress(progress, received, required);
+      if (received > seen && !message) signal(false);
+      seen = received;
+    }
+    if (message) {
+      drawProgress(progress, required, required);
+      showBanner('読み取り完了');
+      signal(true);
+    } else if (required) {
+      say(`${kind === 'answer' ? '相手は読み終えました。' : ''}相手の QR を読んでいます。そのまま動かさないでください。`);
+    }
     if (message && record) {
       record.readCodes = required;
       record.times.codeRead = elapsed();
@@ -247,10 +294,16 @@ function createPeer(role: Role, current: number): CheckPeer {
       clearTimeout(connectTimer);
       clearCodes();
       setView('none');
+      progress.replaceChildren();
+      // For the reading side this is the first sign that its own codes were read.
+      if (role === 'read') {
+        showBanner('相手の読み取り完了');
+        signal(true);
+      }
       record.result = 'connected';
       record.times.connected = elapsed();
       scanner.close();
-      say('つながりました。送受信を確かめています。');
+      say('つながりました。もう画面を見せなくて大丈夫です。送受信を確かめています。');
       void peer?.selectedPair().then((pair) => {
         if (pair && record) record.selectedPair = pair;
         render();
@@ -330,19 +383,20 @@ async function start(role: Role): Promise<void> {
       say('この QR を相手に見せてください。相手に QR が出たら、カメラで読み取ってください。');
       const answer = await readMessage('answer', offerId);
       if (current !== attempt || !answer) return;
-      say('読み取りました。つないでいます。');
+      say('もうカメラに向けなくて大丈夫です。つないでいます。');
       waitForConnection();
       await peer.acceptAnswer(answer.payload);
     } else {
       say('相手の QR をカメラに写してください。');
       const offer = await readMessage('offer');
       if (current !== attempt || !offer) return;
-      say('読み取りました。返事の QR を作っています。');
+      say('返事の QR を作っています。');
       await showCodes(await peer.acceptOffer(offer.payload), 'answer', offer);
       if (current !== attempt) return;
       setView('code');
       window.scrollTo(0, 0);
-      say('この QR を相手のカメラに見せてください。');
+      progress.replaceChildren();
+      say('次は、この QR を相手のカメラに見せてください。');
     }
   } catch (error) {
     if (current === attempt) fail(error);
