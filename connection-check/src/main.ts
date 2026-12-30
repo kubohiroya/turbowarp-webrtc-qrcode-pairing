@@ -1,5 +1,5 @@
 import {createCheckedPeer} from './checked-peer.js';
-import {Chime, CONNECTED, readingNotes} from './chime.js';
+import {Chime, connectedNotes, readingNotes} from './chime.js';
 import {createStructuredAppend} from '@kubohiroya/qrcode-structured-append';
 import {createPairingCodes} from '../../src/qr/courier.js';
 import type {PairingMessage, QrMessageKind} from '../../src/qr/message.js';
@@ -310,8 +310,9 @@ function showConnected(screen: 6 | 7): void {
 
 function playChime(inMs: number): void {
   const ringing = record;
-  void chime.play(CONNECTED, inMs).then((result) => {
-    if (ringing) ringing.chime = result;
+  if (!ringing) return;
+  void chime.play(connectedNotes(ringing.role), inMs).then((result) => {
+    ringing.chime = result;
     render();
   });
 }
