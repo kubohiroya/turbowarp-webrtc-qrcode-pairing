@@ -20,12 +20,13 @@ export function flash(frame: HTMLElement, all: boolean): void {
   frame.animate([{opacity: 1}, {opacity: 1, offset: 0.4}, {opacity: 0}], {duration: all ? FLASH_ALL_MS : FLASH_ONE_MS});
 }
 
-/** One box per code, filled as codes arrive in any order. */
-export function drawProgress(boxes: HTMLElement, received: number, required: number): void {
+/** One box per code, numbered as the other device numbers them, because they arrive in any order. */
+export function drawProgress(boxes: HTMLElement, required: number, missing: readonly number[]): void {
   boxes.replaceChildren(
     ...Array.from({length: required}, (_, index) => {
       const box = document.createElement('span');
-      box.className = index < received ? 'read' : '';
+      box.className = missing.includes(index) ? '' : 'read';
+      box.textContent = String(index + 1);
       return box;
     })
   );

@@ -22,8 +22,12 @@ export class MessageCollector {
     private readonly replyTo = ''
   ) {}
 
-  public get progress(): {received: number; required: number} {
-    return {received: this.assembler.receivedCount(), required: this.assembler.requiredCount()};
+  public get progress(): {received: number; required: number; missing: readonly number[]} {
+    return {
+      received: this.assembler.receivedCount(),
+      required: this.assembler.requiredCount(),
+      missing: this.assembler.missingParts()
+    };
   }
 
   /** Returns the message once every code of it has been read. */

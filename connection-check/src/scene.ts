@@ -1,0 +1,29 @@
+/**
+ * A picture of one device showing its code to the camera of the other.
+ * You are always on the left, so that only what each side does changes.
+ */
+export function scene(showing: 'you' | 'they'): string {
+  const person = (x: number, color: string): string =>
+    `<g fill="${color}"><circle cx="${x}" cy="34" r="14"/><path d="M${x - 24} 104v-22a24 24 0 0 1 48 0v22z"/></g>`;
+  const code = (x: number, y: number, unit: number): string =>
+    [[0, 0], [5, 0], [0, 5]]
+      .map(([a = 0, b = 0]) => `<path d="M${x + a * unit} ${y + b * unit}h${3 * unit}v${3 * unit}h-${3 * unit}z"/>`)
+      .concat([[4, 1], [4, 4], [6, 4], [5, 5], [7, 6], [4, 7], [6, 7], [1, 4]]
+        .map(([a = 0, b = 0]) => `<path d="M${x + a * unit} ${y + b * unit}h${unit}v${unit}h-${unit}z"/>`))
+      .join('');
+  // Drawn with the showing side on the left, and turned over when that is the other person.
+  const devices = `
+    <path d="M150 62 236 40v68z" fill="#22c55e" opacity=".25"/>
+    <rect x="84" y="40" width="66" height="62" rx="6" fill="#fff" stroke="#334155" stroke-width="4"/>
+    <g fill="#111">${code(97, 51, 5)}</g>
+    <rect x="236" y="36" width="44" height="72" rx="7" fill="#1e293b" stroke="#64748b" stroke-width="3"/>
+    <rect x="243" y="54" width="30" height="36" fill="#fff"/><g fill="#111">${code(246, 60, 3)}</g>
+    <circle cx="236" cy="72" r="6" fill="#22c55e" stroke="#fff" stroke-width="2"/>`;
+  const label = (x: number, name: string, action: string): string =>
+    `<text x="${x}" y="122" text-anchor="middle" font-size="13" font-weight="700" fill="currentColor">${name}：${action}</text>`;
+  const [you, they] = showing === 'you' ? ['QRコードを見せる', 'カメラで撮影'] : ['カメラで撮影', 'QRコードを見せる'];
+  return `<svg viewBox="0 0 364 128" role="img" aria-label="あなたが${you}、相手が${they}">
+    ${person(40, '#2563eb')}${person(324, '#ea580c')}
+    <g${showing === 'you' ? '' : ' transform="matrix(-1 0 0 1 364 0)"'}>${devices}</g>
+    ${label(90, 'あなた', you)}${label(272, '相手', they)}</svg>`;
+}
