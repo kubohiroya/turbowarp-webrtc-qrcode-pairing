@@ -175,8 +175,8 @@ describe('telling the user that codes were read', () => {
         return true;
       }
     };
-    expect(vibrate(false, device)).toBe('使えた');
-    expect(vibrate(true, device)).toBe('使えた');
+    expect(vibrate(false, device)).toBe('受け付けられた');
+    expect(vibrate(true, device)).toBe('受け付けられた');
     expect(patterns[1]).toBeGreaterThan(patterns[0]! * 5);
   });
 

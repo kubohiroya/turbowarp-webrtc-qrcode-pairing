@@ -1,15 +1,18 @@
 /** Vibration for one code, and for a whole message, in milliseconds. */
 const ONE = 60;
 const ALL = [120, 60, 120, 60, 120, 60, 240];
-const FLASH_ONE_MS = 250;
-const FLASH_ALL_MS = 1000;
+const FLASH_ONE_MS = 150;
+const FLASH_ALL_MS = 300;
 
-export type Vibration = '使えた' | '断られた' | '使えない';
+export type Vibration = '受け付けられた' | '断られた' | '使えない';
 
-/** Browsers without the API, such as Safari, are told apart from ones that refuse it before a tap. */
+/**
+ * A browser accepts the call even on a computer that has nothing to vibrate.
+ * Browsers without the API, such as Safari, are told apart from ones that refuse it before a tap.
+ */
 export function vibrate(all: boolean, device: {vibrate?: (pattern: number | number[]) => boolean} = navigator): Vibration {
   if (typeof device.vibrate !== 'function') return '使えない';
-  return device.vibrate(all ? ALL : ONE) ? '使えた' : '断られた';
+  return device.vibrate(all ? ALL : ONE) ? '受け付けられた' : '断られた';
 }
 
 /** Lights the edge of the screen, which works on every device. Codes arrive slowly enough not to flicker. */
