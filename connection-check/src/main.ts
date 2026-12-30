@@ -39,6 +39,7 @@ const banner = element('banner');
 const progress = element('progress');
 const code = element('code');
 const codeCount = element('code-count');
+const back = element<HTMLButtonElement>('back');
 const toCamera = element<HTMLButtonElement>('to-camera');
 const turn = element<HTMLButtonElement>('turn');
 const showSheet = element<HTMLInputElement>('show-sheet');
@@ -84,10 +85,16 @@ const say = (text: string | readonly string[]): void => {
   status.replaceChildren(list);
 };
 
+/** Where the way back leads. A device that changed its role on screen 2 came to screen 3 from there. */
+const previous = (screen: Screen): Screen => (screen === 4 ? 3 : screen === 5 || (screen === 3 && swapped) ? 2 : 1);
+
 function setScreen(screen: Screen): void {
   document.body.dataset['screen'] = String(screen);
   element('title').textContent = TITLES[screen];
   if (screen === 1 || screen === 4) element('scene').innerHTML = scene(screen === 1 ? 'you' : 'they');
+  const label = `画面${'①②③④⑤⑥⑦'[previous(screen) - 1]}に戻る`;
+  back.title = label;
+  back.setAttribute('aria-label', label);
   banner.hidden = true;
   progress.replaceChildren();
   window.scrollTo(0, 0);
@@ -120,14 +127,14 @@ function stop(): void {
   clearCodes();
 }
 
-function finish(result: CheckRecord['result'], message: string, error?: string): void {
+function finish(result: 'connected' | 'failed', message: string, error?: string): void {
   if (!record) return;
   record.result = result;
   if (error) record.error = error;
   stop();
   const connected = result === 'connected';
   setScreen(record.role === 'show' ? 6 : 7);
-  showBanner(connected ? '接続できました' : result === 'failed' ? '接続できませんでした' : '中止しました', !connected);
+  showBanner(connected ? '接続できました' : '接続できませんでした', !connected);
   say(connected ? message : `${message}もう一度試すときは、どちらか1台で「最初から（画面①を開く）」を押してください。`);
   element('result').hidden = false;
   element<HTMLButtonElement>('again').disabled = false;
@@ -382,6 +389,13 @@ function screen1(): void {
   showPageLink();
 }
 
+function restart(): void {
+  // Otherwise a reload would open screen 2 again.
+  history.replaceState(null, '', location.pathname + location.search);
+  link = undefined;
+  screen1();
+}
+
 async function screen2(): Promise<void> {
   const current = begin('read');
   setScreen(2);
@@ -478,9 +492,14 @@ for (const touch of ['pointerup', 'keydown']) addEventListener(touch, () => chim
 element('next').addEventListener('click', () => void screen3());
 element('read').addEventListener('click', () => void screen2());
 toCamera.addEventListener('click', () => void screen4());
-element('back').addEventListener('click', () => {
-  // Once everything is read, screen 6 is about to come.
-  if (record?.times.codeRead === undefined) showCodesAgain();
+back.addEventListener('click', () => {
+  const screen = Number(document.body.dataset['screen']) as Screen;
+  // Once everything is read, the next screen is about to come.
+  if ((screen === 2 || screen === 4) && record?.times.codeRead !== undefined) return;
+  const to = previous(screen);
+  if (to === 3) showCodesAgain();
+  else if (to === 2) void screen2();
+  else restart();
 });
 element('swap').addEventListener('click', () => {
   // Once everything is read, screen 5 is about to come.
@@ -489,13 +508,7 @@ element('swap').addEventListener('click', () => {
   swapped = true;
   void screen3();
 });
-element('stop').addEventListener('click', () => finish('incomplete', '', '利用者が中止'));
-element('again').addEventListener('click', () => {
-  // Otherwise a reload would open screen 2 again.
-  history.replaceState(null, '', location.pathname + location.search);
-  link = undefined;
-  screen1();
-});
+element('again').addEventListener('click', restart);
 turn.addEventListener('click', () => void turnCamera());
 ice.addEventListener('change', showPageLink);
 showSheet.addEventListener('change', () => drawCode?.());

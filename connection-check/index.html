@@ -32,7 +32,7 @@
     #code-count { font-size: 1.25rem; font-weight: 700; overflow-wrap: anywhere; text-align: center; }
     /* A coarse code, still easy to read when small, so that the button stays in sight. */
     [data-screen="1"] #code { min-height: 11rem; }
-    @media (max-width: 30rem) { h1 { font-size: 1.1rem; } #status { font-size: 1rem; } #buttons button:not(.main) { padding-inline: .75rem; } }
+    @media (max-width: 30rem) { h1 { font-size: 1.1rem; } #status { font-size: 1rem; } }
     #banner { background: #15803d; border-radius: .5rem; color: #fff; font-size: 2rem; font-weight: 700; line-height: 1.3; padding: .5rem 1rem; text-align: center; }
     #banner.failed { background: #b91c1c; }
     #flash { border: 1.25rem solid #22c55e; inset: 0; opacity: 0; pointer-events: none; position: fixed; z-index: 1; }
@@ -41,7 +41,12 @@
     #progress span.read { background: #15803d; color: #fff; }
     #buttons { display: flex; flex-wrap: wrap; gap: .5rem; }
     #buttons .main { flex: 1 1 100%; }
-    #stop { margin-inline-start: auto; }
+    /* The way back and the change of roles keep to the corners of the page. */
+    .corner { min-height: 2.25rem; padding: .125rem .75rem; position: absolute; top: .375rem; }
+    #back { font-size: 1.25rem; left: .5rem; min-width: 3rem; }
+    #read, #swap { right: .5rem; }
+    main { padding-top: 3rem; }
+    [data-screen="6"] main, [data-screen="7"] main { padding-top: .75rem; }
     #turn { background: rgb(0 0 0 / .6); border: 1px solid #fff; border-radius: 50%; color: #fff; display: grid; height: 2.75rem; min-height: 0; padding: 0; place-items: center; position: absolute; right: .25rem; top: .25rem; width: 2.75rem; }
     #turn[hidden] { display: none; }
     #turn svg { fill: none; height: 2.1rem; stroke: currentColor; stroke-linecap: round; stroke-linejoin: round; stroke-width: 1.8; width: 2.1rem; }
@@ -59,6 +64,9 @@
 </head>
 <body data-screen="1">
 <main>
+  <button type="button" class="corner" id="back" data-on="2 3 4 5">←</button>
+  <button type="button" class="corner" id="read" data-on="1 3">役割を交代<span class="to">（画面②を開く）</span></button>
+  <button type="button" class="corner" id="swap" data-on="2">役割を交代<span class="to">（画面③を開く）</span></button>
   <nav data-on="1" aria-label="つなぎ方">
     <div class="modes"><a href="./" aria-current="page">背面カメラ<wbr>併用モード</a><a href="./face/">前面カメラ<wbr>向かい合わせモード</a></div>
   </nav>
@@ -77,15 +85,11 @@
     <button type="button" class="main" id="next" data-on="1">次へ<span class="to">（画面③を開く）</span></button>
     <button type="button" class="main" id="to-camera" data-on="3" disabled>カメラを起動<span class="to">（画面④を開く）</span></button>
     <button type="button" class="main" id="again" data-on="6 7" disabled>最初から<span class="to">（画面①を開く）</span></button>
-    <button type="button" id="read" data-on="1 3">役割を交代<span class="to">（画面②を開く）</span></button>
-    <button type="button" id="swap" data-on="2">役割を交代<span class="to">（画面③を開く）</span></button>
-    <button type="button" id="back" data-on="4">戻る<span class="to">（画面③を開く）</span></button>
-    <button type="button" id="stop" data-on="2 3 4 5">中止</button>
   </div>
 
   <details data-on="1">
     <summary>相手がQRコードを読めないとき</summary>
-    <p>相手のデバイスで次のページを開き、「役割を交代（画面②を開く）」を押してもらいます。</p>
+    <p>相手のデバイスで次のページを開き、右上の「役割を交代（画面②を開く）」を押してもらいます。</p>
     <p id="address"></p>
   </details>
   <details data-on="1">

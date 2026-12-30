@@ -74,6 +74,13 @@ function showBanner(text: string, failed = false): void {
   banner.hidden = false;
 }
 
+/** Nothing is running, and nothing of an earlier attempt is shown. */
+function ready(): void {
+  stop();
+  element('start').textContent = 'はじめる';
+  setStep('ready', '2台を向かい合わせに置く', '2台の両方でこのページを開き、それぞれ「はじめる」を押してから、キーボードが内側になるように向かい合わせます。画面は倒さず、まっすぐ立ててください。');
+}
+
 function render(): void {
   if (record) output.value = formatRecord(record, network.value, note.value);
 }
@@ -93,13 +100,13 @@ function stop(): void {
   wakeLock = undefined;
 }
 
-function finish(result: CheckRecord['result'], text: string, error?: string): void {
+function finish(result: 'connected' | 'failed', text: string, error?: string): void {
   if (!record) return;
   record.result = result;
   if (error) record.error = error;
   stop();
   const connected = result === 'connected';
-  const title = connected ? '接続できました' : result === 'failed' ? '接続できませんでした' : '中止しました';
+  const title = connected ? '接続できました' : '接続できませんでした';
   setStep('done', '接続', text);
   showBanner(title, !connected);
   element('start').textContent = 'もう一度はじめる';
@@ -339,7 +346,7 @@ async function turnCamera(): Promise<void> {
 }
 
 element('start').addEventListener('click', () => void start());
-element('stop').addEventListener('click', () => finish('incomplete', 'もう一度試すには、下のボタンを押してください。', '利用者が中止'));
+element('back').addEventListener('click', ready);
 // Another camera, or a phone that was turned round.
 video.addEventListener('resize', () => drawOutline(undefined));
 go.addEventListener('click', () => handshake?.request());
@@ -374,4 +381,4 @@ element('copy').addEventListener('click', async () => {
 });
 
 element('scene').innerHTML = faceScene();
-setStep('ready', '2台を向かい合わせに置く', '2台の両方でこのページを開き、それぞれ「はじめる」を押してから、キーボードが内側になるように向かい合わせます。画面は倒さず、まっすぐ立ててください。');
+ready();
