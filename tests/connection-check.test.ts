@@ -245,8 +245,8 @@ describe('chime', () => {
 
   it('shares the chord between the two devices when connected, all of it at once', () => {
     const [first, second] = [connectedNotes('show'), connectedNotes('read')];
-    expect(first.map(({pitch}) => pitch)).toEqual([chord[0], chord[2]]);
-    expect(second.map(({pitch}) => pitch)).toEqual([chord[1], chord[3]]);
+    expect(first.map(({pitch}) => pitch)).toEqual([chord[1], chord[3]]);
+    expect(second.map(({pitch}) => pitch)).toEqual([chord[0], chord[2]]);
     expect([...first, ...second].every(({at}) => at === 0)).toBe(true);
   });
 

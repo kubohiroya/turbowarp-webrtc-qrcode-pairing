@@ -16,11 +16,11 @@ const chord = (voices: number, seconds: number): Note[] =>
 
 /**
  * When they are connected, the two devices play one chord together, at the same moment:
- * do and so on the one that showed its code first, mi and the upper do on the other.
+ * mi and the upper do on the one that showed its code first, do and so on the other.
  */
 export const connectedNotes = (role: Role): Note[] =>
   chord(4, 2.4)
-    .filter((_, voice) => voice % 2 === (role === 'show' ? 0 : 1))
+    .filter((_, voice) => voice % 2 === (role === 'show' ? 1 : 0))
     // Two voices leave room for more, up to where a speaker would start to crackle.
     .map((note) => ({...note, loudness: 1.8}));
 
