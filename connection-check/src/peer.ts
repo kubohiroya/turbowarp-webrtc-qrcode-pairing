@@ -14,12 +14,15 @@ type ControlMessage =
   | {t: 'ping' | 'pong'; n: number}
   | {t: 'bulk'; bytes: number}
   | {t: 'bulk-received'}
-  | {t: 'result'; speed: SpeedResult};
+  | {t: 'result'; speed: SpeedResult}
+  | {t: 'chime'; inMs: number};
 
 export interface PeerEvents {
   onOpen(): void;
   onHello(userAgent: string): void;
   onPeerResult(speed: SpeedResult): void;
+  /** The other device rings in this many milliseconds. */
+  onChime(inMs: number): void;
   onState(state: RTCPeerConnectionState): void;
 }
 
@@ -95,6 +98,11 @@ export class CheckPeer {
     return speed;
   }
 
+  /** Asks the other device to ring together with this one, which rings in `leadMs`. */
+  public announceChime(leadMs: number, roundTripMs: number): void {
+    this.send({t: 'chime', inMs: Math.max(0, leadMs - roundTripMs / 2)});
+  }
+
   /** The route in use, by candidate type only. */
   public async selectedPair(): Promise<string | undefined> {
     const stats = await this.connection.getStats();
@@ -167,6 +175,8 @@ export class CheckPeer {
         return this.settle('bulk-received');
       case 'result':
         return this.events.onPeerResult(message.speed);
+      case 'chime':
+        return this.events.onChime(Number(message.inMs));
     }
   }
 

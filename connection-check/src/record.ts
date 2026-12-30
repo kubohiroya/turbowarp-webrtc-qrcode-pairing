@@ -25,6 +25,8 @@ export interface CheckRecord {
   camera: string;
   /** How this device could tell the user that codes were read. */
   vibration?: string;
+  /** Whether this device rang on success. A device that is muted cannot be told from here. */
+  chime?: string;
   ownCodes?: number;
   readCodes?: number;
   gatheringCompleted?: boolean;
@@ -71,6 +73,7 @@ export function formatRecord(record: CheckRecord, network: string, note: string)
     ['ICE', record.ice],
     ['カメラ', record.camera],
     ['振動', record.vibration ?? '—'],
+    ['チャイム', record.chime ?? '—'],
     ['QR を作る前にカメラを許可', record.cameraBeforeCode ? 'はい' : 'いいえ'],
     ['QR の version 上限', String(record.maxVersion)],
     ['QR の枚数（表示・読取り）', `${record.ownCodes ?? '—'}・${record.readCodes ?? '—'}`],
