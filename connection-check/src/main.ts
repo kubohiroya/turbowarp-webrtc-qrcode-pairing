@@ -438,7 +438,7 @@ function showCodesAgain(): void {
   scanner.close();
   setScreen(3);
   toCamera.disabled = false;
-  say('このQRコードを相手のカメラに見せてください。相手のデバイスが画面⑤に変わったら、下のボタンを押してください。');
+  say('このQRコードを相手のカメラに見せてください。相手が読み終わって画面⑤に変わったら、下のボタンを押して、こちらは画面④に進みます。');
 }
 
 async function screen4(): Promise<void> {
