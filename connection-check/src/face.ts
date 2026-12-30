@@ -7,6 +7,7 @@ import {formatRecord, type CheckRecord} from './record.js';
 import {faceScene} from './scene.js';
 import {CameraScanner, nextCamera, type OpenedCamera, type SeenCode} from './scanner.js';
 import {countCandidates} from './signal.js';
+import {labelTurnButton} from './turn-button.js';
 
 type Step = 'ready' | 'aligning' | 'exchanging' | 'done';
 
@@ -115,9 +116,7 @@ async function openCamera(choice: Parameters<CameraScanner['open']>[0]): Promise
   opened = await scanner.open(choice);
   element('view').classList.toggle('mirror', opened.facingMode !== 'environment');
   turn.hidden = !nextCamera(opened, await cameraIds());
-  const name = {user: '前面', environment: '背面'}[opened.facingMode ?? ''] ?? opened.label;
-  turn.textContent = 'カメラを切り替え';
-  if (name) turn.append(Object.assign(document.createElement('span'), {id: 'now', textContent: `（今：${name}）`}));
+  labelTurnButton(turn, opened);
   if (record) record.camera = `許可・${opened.facingMode ?? '向き不明'} ${opened.size}`;
 }
 
