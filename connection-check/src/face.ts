@@ -203,6 +203,7 @@ async function start(): Promise<void> {
         setStep('done', '接続', 'つながりました。送受信を確かめています。');
         showBanner('接続できました');
         flash(element('flash'), true);
+        mine.vibration = vibrate(true);
         render();
       },
       onMeasured: () => {
