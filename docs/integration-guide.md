@@ -136,10 +136,10 @@ Practical points:
 - Keep the sprite large and square on the projection, and leave the white margin around the code
   intact — it is part of the symbol.
 - A camera reads a projected code far more reliably when its modules are coarse: a single version
-  29-32 offer had to fill most of a 720p frame and failed when seen from an angle. Offer codes are
-  at most QR version 15 by default, about four codes that read under every measured condition;
-  answer codes are at most version 20, about two codes. Change the caps at startup with
-  `globalThis.__TWQP_QR_CONFIG__ = {offerMaxVersion: 15, answerMaxVersion: 20};` (1 to 40 each).
+  29-32 offer had to fill most of a 720p frame and failed when seen from an angle. Codes are at
+  most QR version 10 by default, about eight for an offer of 1,250 characters. Up to 0.8.2 the caps
+  were 15 for offers and 20 for answers. Change the caps at startup with
+  `globalThis.__TWQP_QR_CONFIG__ = {offerMaxVersion: 10, answerMaxVersion: 10};` (1 to 40 each).
 - Higher error correction survives worse optics but fits fewer characters per code, which means more
   codes. `M` is the default; set `errorCorrectionLevel: 'Q'` or `'H'` in the same object if reading is
   unreliable. A message may take at most 16 codes, the Structured Append limit; beyond that,

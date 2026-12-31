@@ -115,7 +115,7 @@ describe('WebRtcQrCodePairingExtension', () => {
     });
 
     expect(extension.pairingPhase({SESSION: 'pairing-1'})).toBe('offer-ready');
-    expect(extension.pairingQrPartCount({SESSION: 'pairing-1'})).toBe(1);
+    expect(extension.pairingQrPartCount({SESSION: 'pairing-1'})).toBe(2);
     expect(extension.pairingQrPartSvg({SESSION: 'pairing-1', INDEX: 1})).toContain('<svg');
     expect(extension.pairingQrPartDataUri({SESSION: 'pairing-1', INDEX: 1})).toMatch(
       /^data:image\/svg\+xml;base64,/

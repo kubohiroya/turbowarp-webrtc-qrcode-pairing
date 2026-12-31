@@ -131,9 +131,9 @@ say (join (join (current pairing QR part of [pairing-1]) " / ") (pairing QR part
 - スプライトは投影上で大きく正方形に保ち、QRの周囲の白い余白を削らないでください。余白もシンボルの
   一部です。
 - 投影をカメラで読むときは、モジュールが粗いほど確実に読めます。Offer全体を1枚にしたversion 29〜32
-  のQRは、720pの画面の大半を占める必要があり、斜めからは読めませんでした。OfferのQRは既定で
-  version 15まで（約4枚、測定したすべての条件で読めた）、AnswerのQRはversion 20まで（約2枚）です。
-  上限は起動時に`globalThis.__TWQP_QR_CONFIG__ = {offerMaxVersion: 15, answerMaxVersion: 20};`
+  のQRは、720pの画面の大半を占める必要があり、斜めからは読めませんでした。QRは既定で
+  version 10まで（約1,250文字のOfferで約8枚）です。`0.8.2`まではOfferが15、Answerが20でした。
+  上限は起動時に`globalThis.__TWQP_QR_CONFIG__ = {offerMaxVersion: 10, answerMaxVersion: 10};`
   （それぞれ1〜40）で変えられます。
 - 誤り訂正レベルを上げると光学条件に強くなりますが、1枚あたりの文字数が減るため枚数が増えます。
   既定は`M`です。読取りが不安定なら同じオブジェクトで`errorCorrectionLevel: 'Q'`か`'H'`を指定

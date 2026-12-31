@@ -6,7 +6,15 @@ import {
   QR_DECODER_KEY,
   type QrRead
 } from '../src/ports/qr-scan.js';
-import {createClock, FakeWebRtc, loneRead, outgoingReads, readAt, type ClockHarness} from './pairing-harness.js';
+import {
+  createClock,
+  FakeWebRtc,
+  loneRead,
+  outgoingReads,
+  readAt,
+  type ClockHarness,
+  HEADER_IN_FIRST_CODE
+} from './pairing-harness.js';
 
 let harness: ClockHarness;
 
@@ -227,6 +235,7 @@ describe('camera scanning', () => {
       enabled: true,
       webrtc: hubRtc,
       runtime: {},
+      ...HEADER_IN_FIRST_CODE,
       clock: harness.clock,
       now: () => 1000
     });
@@ -234,6 +243,7 @@ describe('camera scanning', () => {
       enabled: true,
       webrtc: otherRtc,
       runtime: {},
+      ...HEADER_IN_FIRST_CODE,
       clock: harness.clock,
       now: () => 1000
     });

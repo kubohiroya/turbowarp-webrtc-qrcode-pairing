@@ -2,7 +2,15 @@ import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest';
 import {PairingController} from '../src/pairing/controller.js';
 import {formatMessage, parseMessage, type PairingMessageHeader} from '../src/qr/message.js';
 import {MAX_ACTIVE_SESSIONS} from '../src/pairing/limits.js';
-import {carry, createClock, FakeWebRtc, outgoingReads, readAt, type ClockHarness} from './pairing-harness.js';
+import {
+  carry,
+  createClock,
+  FakeWebRtc,
+  outgoingReads,
+  readAt,
+  type ClockHarness,
+  HEADER_IN_FIRST_CODE
+} from './pairing-harness.js';
 
 let harness: ClockHarness;
 
@@ -15,13 +23,14 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
-function controller(rtc: FakeWebRtc, enabled = true): PairingController {
+function controller(rtc: FakeWebRtc, enabled = true, caps = {}): PairingController {
   return new PairingController({
     enabled,
     webrtc: rtc,
     clock: harness.clock,
     now: () => 1000,
-    runtime: {}
+    runtime: {},
+    ...caps
   });
 }
 
@@ -35,7 +44,7 @@ describe('pairing validation', () => {
   it('refuses a part whose kind does not match the role', async () => {
     const hubRtc = new FakeWebRtc('hub');
     const cameraRtc = new FakeWebRtc('camera');
-    const hub = controller(hubRtc);
+    const hub = controller(hubRtc, true, HEADER_IN_FIRST_CODE);
     const camera = controller(cameraRtc);
 
     camera.startAnswerPairing({sessionKey: 's', expectedLocalPeerId: ''});
@@ -102,7 +111,7 @@ describe('pairing validation', () => {
   it('refuses an offer addressed to a different device when the name is pinned', async () => {
     const hubRtc = new FakeWebRtc('hub');
     const cameraRtc = new FakeWebRtc('camera');
-    const hub = controller(hubRtc);
+    const hub = controller(hubRtc, true, HEADER_IN_FIRST_CODE);
     const camera = controller(cameraRtc);
 
     camera.startAnswerPairing({sessionKey: 's', expectedLocalPeerId: 'cam-B'});

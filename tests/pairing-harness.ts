@@ -97,6 +97,9 @@ export class FakeWebRtc implements WebRtcPairingPort {
   }
 }
 
+/** Caps at which the first code of a message carries its whole header, as some tests need. */
+export const HEADER_IN_FIRST_CODE = {offerMaxVersion: 15, answerMaxVersion: 20} as const;
+
 export interface ClockHarness {
   readonly clock: MonotonicClock;
   /** Advances the monotonic clock and the fake timers together. */

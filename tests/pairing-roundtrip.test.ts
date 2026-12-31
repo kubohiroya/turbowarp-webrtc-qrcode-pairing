@@ -1,6 +1,14 @@
 import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest';
 import {PairingController} from '../src/pairing/controller.js';
-import {carry, createClock, FakeWebRtc, outgoingReads, readAt, type ClockHarness} from './pairing-harness.js';
+import {
+  carry,
+  createClock,
+  FakeWebRtc,
+  outgoingReads,
+  readAt,
+  type ClockHarness,
+  HEADER_IN_FIRST_CODE
+} from './pairing-harness.js';
 
 let harness: ClockHarness;
 
@@ -20,7 +28,7 @@ interface Pair {
   cameraRtc: FakeWebRtc;
 }
 
-function createPair(codeLength: number): Pair {
+function createPair(codeLength: number, caps = {}): Pair {
   const hubRtc = new FakeWebRtc('hub', codeLength);
   const cameraRtc = new FakeWebRtc('camera', codeLength);
   return {
@@ -31,21 +39,23 @@ function createPair(codeLength: number): Pair {
       webrtc: hubRtc,
       clock: harness.clock,
       now: () => 1000,
-      runtime: {}
+      runtime: {},
+      ...caps
     }),
     camera: new PairingController({
       enabled: true,
       webrtc: cameraRtc,
       clock: harness.clock,
       now: () => 2000,
-      runtime: {}
+      runtime: {},
+      ...caps
     })
   };
 }
 
 describe('offer and answer round trip', () => {
   it('completes a single-part exchange and reports connection separately from transport', async () => {
-    const {hub, camera, hubRtc, cameraRtc} = createPair(48);
+    const {hub, camera, hubRtc, cameraRtc} = createPair(48, HEADER_IN_FIRST_CODE);
 
     camera.startAnswerPairing({sessionKey: 'pairing-1', expectedLocalPeerId: ''});
     await hub.startOfferPairing({
@@ -134,21 +144,24 @@ describe('offer and answer round trip', () => {
       webrtc: hubRtc,
       clock: harness.clock,
       now: () => 1000,
-      runtime: {}
+      runtime: {},
+      ...HEADER_IN_FIRST_CODE
     });
     const cameraA = new PairingController({
       enabled: true,
       webrtc: new FakeWebRtc('camera-a', 48),
       clock: harness.clock,
       now: () => 2000,
-      runtime: {}
+      runtime: {},
+      ...HEADER_IN_FIRST_CODE
     });
     const cameraB = new PairingController({
       enabled: true,
       webrtc: new FakeWebRtc('camera-b', 48),
       clock: harness.clock,
       now: () => 3000,
-      runtime: {}
+      runtime: {},
+      ...HEADER_IN_FIRST_CODE
     });
 
     cameraA.startAnswerPairing({sessionKey: 'x', expectedLocalPeerId: ''});

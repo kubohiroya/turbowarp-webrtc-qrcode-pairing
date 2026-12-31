@@ -90,7 +90,7 @@ parityは連結QRをまとめるだけのもので、256回に1回は一致し�
 
 QRごとにJSONのenvelopeを入れていた`twqr/1`と、`turbowarp-realtime-motion-capture`の`twmp-qr/1`は、この形式と相互運用せず、`unsupported-protocol`として拒否します。
 
-上限は、1メッセージ16枚（連結QRコードの規格上の上限）、接続情報32768文字です。約1,250文字のOfferはversion 15のQR約4枚になり、文字数の上限より先にversionの上限が効きます。
+上限は、1メッセージ16枚（連結QRコードの規格上の上限）、接続情報32768文字です。約1,250文字のOfferはversion 10のQR約8枚になり、文字数の上限より先にversionの上限が効きます。
 
 ## フィーチャーフラグと切戻し
 
@@ -107,10 +107,10 @@ globalThis.__TWQP_FEATURE_FLAGS__ = {qrCodePairing: true};
 誤り訂正レベルと、方向ごとに1枚のQRが使えるversionの上限も、同じ方法で起動時に固定できます。
 
 ```js
-globalThis.__TWQP_QR_CONFIG__ = {errorCorrectionLevel: 'M', offerMaxVersion: 15, answerMaxVersion: 20};
+globalThis.__TWQP_QR_CONFIG__ = {errorCorrectionLevel: 'M', offerMaxVersion: 10, answerMaxVersion: 10};
 ```
 
-上限（1〜40）は、1枚のQRをどこまで細かくしてよいかを決めます。Offer全体を1枚にしたversion 29〜32のQRは、投影をカメラで読むには画面の大半を占める必要があります。Offerは既定でversion 15、約4枚で、統合側端末が自動でループ表示し、測定したすべての条件でカメラが読めました。Answerは既定でversion 20、担当者が手で切り替える約2枚です。
+上限（1〜40）は、1枚のQRをどこまで細かくしてよいかを決めます。Offer全体を1枚にしたversion 29〜32のQRは、投影をカメラで読むには画面の大半を占める必要があります。既定はどちらもversion 10で、約1,250文字のOfferは約8枚です。`0.8.2`までの既定はOfferが15、Answerが20で、枚数は少ない代わりに、近づけないとカメラが読めませんでした。担当者が手で切り替える場合や、`errorCorrectionLevel: 'H'`や長い接続情報で16枚を超える場合は、元の値を指定してください。
 
 ## 開発と確認
 

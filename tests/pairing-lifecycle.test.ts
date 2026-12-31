@@ -1,6 +1,14 @@
 import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest';
 import {PairingController} from '../src/pairing/controller.js';
-import {carry, createClock, FakeWebRtc, outgoingReads, readAt, type ClockHarness} from './pairing-harness.js';
+import {
+  carry,
+  createClock,
+  FakeWebRtc,
+  outgoingReads,
+  readAt,
+  type ClockHarness,
+  HEADER_IN_FIRST_CODE
+} from './pairing-harness.js';
 
 let harness: ClockHarness;
 
@@ -13,23 +21,25 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
-function createHub(rtc: FakeWebRtc): PairingController {
+function createHub(rtc: FakeWebRtc, caps = {}): PairingController {
   return new PairingController({
     enabled: true,
     webrtc: rtc,
     clock: harness.clock,
     now: () => 1000,
-    runtime: {}
+    runtime: {},
+    ...caps
   });
 }
 
-function createCamera(rtc: FakeWebRtc): PairingController {
+function createCamera(rtc: FakeWebRtc, caps = {}): PairingController {
   return new PairingController({
     enabled: true,
     webrtc: rtc,
     clock: harness.clock,
     now: () => 2000,
-    runtime: {}
+    runtime: {},
+    ...caps
   });
 }
 
@@ -56,8 +66,8 @@ describe('pairing lifecycle', () => {
   it('starts a new exchange on retry and refuses the previous answer', async () => {
     const hubRtc = new FakeWebRtc('hub');
     const cameraRtc = new FakeWebRtc('camera');
-    const hub = createHub(hubRtc);
-    const camera = createCamera(cameraRtc);
+    const hub = createHub(hubRtc, HEADER_IN_FIRST_CODE);
+    const camera = createCamera(cameraRtc, HEADER_IN_FIRST_CODE);
 
     camera.startAnswerPairing({sessionKey: 's', expectedLocalPeerId: ''});
     await hub.startOfferPairing({sessionKey: 's', localPeerId: 'studio', remotePeerId: 'cam-A'});

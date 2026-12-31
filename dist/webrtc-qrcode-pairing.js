@@ -608,10 +608,9 @@ var systemMonotonicClock = { nowMilliseconds: () => typeof performance === "obje
 /**
 * Largest carried pairing code. Boundary: 1 <= length <= MAX_MESSAGE_LENGTH.
 *
-* The version cap binds long before this: sixteen codes of version 15 at level
-* M carry about 6,500 bytes, and of version 20 about 10,600, against a pairing
-* code of about 1,250 characters. A longer code fails while splitting with
-* `too-many-parts`.
+* The version cap binds long before this: sixteen codes of version 10 at level
+* M carry a pairing code of about 3,000 characters, against the usual 1,250 or
+* so. A longer code fails while splitting with `too-many-parts`.
 */
 var MAX_MESSAGE_LENGTH = 32768;
 //#endregion
@@ -629,8 +628,8 @@ var configured = globalThis.__TWQP_QR_CONFIG__;
 */
 var qrConfig = Object.freeze({
 	errorCorrectionLevel: isLevel(configured?.errorCorrectionLevel) ? configured.errorCorrectionLevel : "M",
-	offerMaxVersion: isVersion(configured?.offerMaxVersion) ? configured.offerMaxVersion : 15,
-	answerMaxVersion: isVersion(configured?.answerMaxVersion) ? configured.answerMaxVersion : 20
+	offerMaxVersion: isVersion(configured?.offerMaxVersion) ? configured.offerMaxVersion : 10,
+	answerMaxVersion: isVersion(configured?.answerMaxVersion) ? configured.answerMaxVersion : 10
 });
 function isLevel(value) {
 	return value === "L" || value === "M" || value === "Q" || value === "H";
@@ -3187,7 +3186,7 @@ async function createPairingCodes(payload, options) {
 	const sessionId = requireArgument(options.sessionId ?? crypto.randomUUID(), "session ID");
 	const createdAt = options.createdAt ?? Date.now();
 	if (!Number.isSafeInteger(createdAt) || createdAt < 0) throw new QrPairingError("invalid-argument", "QR creation timestamp is invalid.");
-	const maxVersion = requireVersion(options.maxVersion ?? 15);
+	const maxVersion = requireVersion(options.maxVersion ?? 10);
 	if (typeof payload !== "string" || payload.length < 1) throw new QrPairingError("invalid-argument", "Pairing code is empty.");
 	const messageHash = await sha256Base64Url(payload);
 	const messageId = `${sessionId}.${messageHash.slice(0, 12)}`;
