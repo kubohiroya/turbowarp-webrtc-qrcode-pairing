@@ -58,8 +58,20 @@ describe('pairing codes', () => {
     for (const symbol of answer.symbols) expect(symbol.version).toBeLessThanOrEqual(20);
   });
 
-  it('puts the whole header in the first code', async () => {
-    const codes = await createPairingCodes('A'.repeat(OFFER_LENGTH), offerOptions);
+  it('makes about eight codes of an offer unless told otherwise, far from the limit', async () => {
+    const {symbols} = await createPairingCodes('A'.repeat(OFFER_LENGTH), offerOptions);
+    expect(symbols.length).toBeGreaterThanOrEqual(7);
+    expect(symbols.length).toBeLessThanOrEqual(9);
+    for (const symbol of symbols) expect(symbol.version).toBeLessThanOrEqual(10);
+    const twice = await createPairingCodes('A'.repeat(2 * OFFER_LENGTH), offerOptions);
+    expect(twice.symbols.length).toBeLessThanOrEqual(MAX_PART_COUNT);
+  });
+
+  it('puts the whole header in the first code at version 15', async () => {
+    const codes = await createPairingCodes('A'.repeat(OFFER_LENGTH), {
+      ...offerOptions,
+      maxVersion: 15
+    });
     const first = codes.symbols[0];
     expect(first).toBeDefined();
     let prefix = '';

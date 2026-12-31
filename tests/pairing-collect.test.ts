@@ -24,7 +24,7 @@ afterEach(() => {
 
 function controller(
   rtc: FakeWebRtc,
-  options: {errorCorrectionLevel?: 'M' | 'H'} = {}
+  options: {errorCorrectionLevel?: 'M' | 'H'; offerMaxVersion?: number} = {}
 ): PairingController {
   return new PairingController({
     enabled: true,
@@ -39,7 +39,8 @@ function controller(
 /** An offer at level H and version 15: small codes, so the header runs past the first one. */
 async function smallCodeOffer(remotePeerId: string, sessionKey = 's') {
   const hub = controller(new FakeWebRtc(`hub-${sessionKey}-${remotePeerId}`, 1100), {
-    errorCorrectionLevel: 'H'
+    errorCorrectionLevel: 'H',
+    offerMaxVersion: 15
   });
   await hub.startOfferPairing({sessionKey, localPeerId: 'studio', remotePeerId});
   return {hub, reads: outgoingReads(hub, sessionKey)};

@@ -15,20 +15,20 @@ afterEach(() => {
 });
 
 describe('startup QR config', () => {
-  it('caps offers at version 15, answers at 20, and uses level M unless told otherwise', async () => {
+  it('caps offers and answers at version 10, and uses level M unless told otherwise', async () => {
     expect(await loadWith(undefined)).toEqual({
       errorCorrectionLevel: 'M',
-      offerMaxVersion: 15,
-      answerMaxVersion: 20
+      offerMaxVersion: 10,
+      answerMaxVersion: 10
     });
-    expect(DEFAULT_OFFER_MAX_VERSION).toBe(15);
-    expect(DEFAULT_ANSWER_MAX_VERSION).toBe(20);
+    expect(DEFAULT_OFFER_MAX_VERSION).toBe(10);
+    expect(DEFAULT_ANSWER_MAX_VERSION).toBe(10);
   });
 
   it('takes the version caps and a level from the integrator', async () => {
     expect(
-      await loadWith({errorCorrectionLevel: 'Q', offerMaxVersion: 10, answerMaxVersion: 40})
-    ).toEqual({errorCorrectionLevel: 'Q', offerMaxVersion: 10, answerMaxVersion: 40});
+      await loadWith({errorCorrectionLevel: 'Q', offerMaxVersion: 15, answerMaxVersion: 40})
+    ).toEqual({errorCorrectionLevel: 'Q', offerMaxVersion: 15, answerMaxVersion: 40});
   });
 
   it('falls back to the defaults for a value that is not a level or a version', async () => {

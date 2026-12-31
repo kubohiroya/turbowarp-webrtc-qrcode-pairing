@@ -86,7 +86,7 @@ The parity only groups codes and collides one time in 256, so the hash in the he
 
 `twqr/1`, which put a JSON envelope into every code, and `twmp-qr/1` from `turbowarp-realtime-motion-capture` do not interoperate with this format and are rejected with `unsupported-protocol`.
 
-Limits: at most 16 codes per message, the Structured Append limit, and 32768 characters per pairing code. A pairing offer of about 1,250 characters is about four version 15 codes; the version cap binds long before the character limit.
+Limits: at most 16 codes per message, the Structured Append limit, and 32768 characters per pairing code. A pairing offer of about 1,250 characters is about eight version 10 codes; the version cap binds long before the character limit.
 
 ## Feature flag and rollback
 
@@ -103,10 +103,10 @@ To roll back, stop setting the flag and pair with the `turbowarp-webrtc` blocks 
 Error correction level and the largest QR version each direction uses can be fixed at startup the same way:
 
 ```js
-globalThis.__TWQP_QR_CONFIG__ = {errorCorrectionLevel: 'M', offerMaxVersion: 15, answerMaxVersion: 20};
+globalThis.__TWQP_QR_CONFIG__ = {errorCorrectionLevel: 'M', offerMaxVersion: 10, answerMaxVersion: 10};
 ```
 
-The caps (1 to 40) decide how fine each code gets. A single version 29-32 code for a whole offer is read off a projection only when it fills most of the frame. Offer codes default to version 15, about four codes that the integration machine cycles automatically and a camera read under every measured condition; Answer codes default to version 20, about two codes an operator turns by hand.
+The caps (1 to 40) decide how fine each code gets. A single version 29-32 code for a whole offer is read off a projection only when it fills most of the frame. Both default to version 10, about eight codes for an offer of 1,250 characters. Up to 0.8.2 the defaults were 15 for offers and 20 for answers: fewer codes, which a camera reads only from closer. Set those again where an operator turns the codes by hand, or where `errorCorrectionLevel: 'H'` or a long pairing code would need more than 16 codes.
 
 ## Requirements and safety
 

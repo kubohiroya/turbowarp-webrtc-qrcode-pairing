@@ -1,6 +1,13 @@
 import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest';
 import {PairingController} from '../src/pairing/controller.js';
-import {createClock, FakeWebRtc, outgoingReads, readAt, type ClockHarness} from './pairing-harness.js';
+import {
+  createClock,
+  FakeWebRtc,
+  outgoingReads,
+  readAt,
+  type ClockHarness,
+  HEADER_IN_FIRST_CODE
+} from './pairing-harness.js';
 
 let harness: ClockHarness;
 
@@ -13,13 +20,14 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
-function controller(rtc: FakeWebRtc): PairingController {
+function controller(rtc: FakeWebRtc, caps = {}): PairingController {
   return new PairingController({
     enabled: true,
     webrtc: rtc,
     clock: harness.clock,
     now: () => 1000,
-    runtime: {}
+    runtime: {},
+    ...caps
   });
 }
 
@@ -31,8 +39,8 @@ function report(pairing: PairingController, session: string) {
 }
 
 /** A hub offering a code long enough to need several codes at the default version cap. */
-async function multiPartOffer(sessionKey = 's', remotePeerId = 'cam-A') {
-  const hub = controller(new FakeWebRtc('hub', 1100));
+async function multiPartOffer(sessionKey = 's', remotePeerId = 'cam-A', caps = {}) {
+  const hub = controller(new FakeWebRtc('hub', 1100), caps);
   await hub.startOfferPairing({sessionKey, localPeerId: 'studio', remotePeerId});
   return {hub, reads: outgoingReads(hub, sessionKey)};
 }
@@ -126,7 +134,7 @@ describe('what each pairing QR read turns out to be', () => {
   });
 
   it('reports the hub reading its own offer as foreign rather than failing', async () => {
-    const {hub, reads} = await multiPartOffer();
+    const {hub, reads} = await multiPartOffer('s', 'cam-A', HEADER_IN_FIRST_CODE);
     await expect(hub.ingestQrRead('s', readAt(reads, 0))).rejects.toMatchObject({
       code: 'unexpected-kind'
     });
