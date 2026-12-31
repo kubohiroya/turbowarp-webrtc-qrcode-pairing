@@ -12,7 +12,7 @@ QRコードを使ってWebRTCの接続情報を交換するTurboWarp拡張です
 
 **利用ガイド:** [English](https://kubohiroya.github.io/turbowarp-webrtc-qrcode-pairing/) / [日本語](docs/integration-guide.ja.md)
 
-**接続の確認ページ:** 2台の端末がQRコードでつながるかを、拡張なしで試せます。[確認ページを開く](https://kubohiroya.github.io/turbowarp-webrtc-qrcode-pairing/connection-check/)（[背面カメラ併用モード](https://kubohiroya.github.io/turbowarp-webrtc-qrcode-pairing/connection-check/rear/)・[前面カメラ向かい合わせモード](https://kubohiroya.github.io/turbowarp-webrtc-qrcode-pairing/connection-check/face/)）。ソースは [`connection-check/`](connection-check) にあります。
+**拡張なしで試す:** 2台の端末をQRコードでつなぎ、2つの画面を1つの台にしてエアホッケーで遊べます。[アプリを開く](https://kubohiroya.github.io/turbowarp-webrtc-qrcode-pairing-app/)（[背面カメラ併用モード](https://kubohiroya.github.io/turbowarp-webrtc-qrcode-pairing-app/rear/)・[前面カメラ向かい合わせモード](https://kubohiroya.github.io/turbowarp-webrtc-qrcode-pairing-app/face/)）。ソースは [turbowarp-webrtc-qrcode-pairing-app](https://github.com/kubohiroya/turbowarp-webrtc-qrcode-pairing-app) にあります。
 
 ## 最小デモ
 
@@ -71,7 +71,7 @@ Offerは統合側端末がループ表示し、カメラ側端末は順不同で
 | `turbowarp-time-space-sync` | 光学的な時刻対応の推定、カメラ配置の校正 |
 | `turbowarp-time-space-sync-app` | time-space-sync拡張の検証用アプリ |
 | `turbowarp-camera-calibration-app` | レンズ校正。内部校正プロファイルをファイルとして作る |
-| `turbowarp-webrtc-qrcode-pairing-app` | ペアリング単独の操作例と接続確認 |
+| `turbowarp-webrtc-qrcode-pairing-app` | ペアリング単独の操作例（2台でエアホッケー）と接続確認 |
 | `turbowarp-realtime-motion-capture-app`、`turbowarp-photogrammetry-app` | 本番の会場運用。本拡張を直接埋め込む |
 
 接続用QRの搬送は、時刻・空間校正やモーションキャプチャから独立して利用できます。`turbowarp-webrtc`、`turbowarp-zxing`、`turbowarp-camera-source`は実行時に併用する拡張で、いずれも本拡張が起動時に存在を確認します。
