@@ -12,6 +12,8 @@ QRコードを使ってWebRTCの接続情報を交換するTurboWarp拡張です
 
 **利用ガイド:** [English](https://kubohiroya.github.io/turbowarp-webrtc-qrcode-pairing/) / [日本語](docs/integration-guide.ja.md)
 
+**接続の確認ページ:** 2台の端末がQRコードでつながるかを、拡張なしで試せます。[確認ページを開く](https://kubohiroya.github.io/turbowarp-webrtc-qrcode-pairing/connection-check/)（[背面カメラ併用モード](https://kubohiroya.github.io/turbowarp-webrtc-qrcode-pairing/connection-check/rear/)・[前面カメラ向かい合わせモード](https://kubohiroya.github.io/turbowarp-webrtc-qrcode-pairing/connection-check/face/)）。ソースは [`connection-check/`](connection-check) にあります。
+
 ## 最小デモ
 
 [TurboWarp Plus Editorで開く](https://kubohiroya.github.io/turbowarp-plus-editor/editor.html?lang=ja&project_url=https%3A%2F%2Fkubohiroya.github.io%2Fturbowarp-webrtc-qrcode-pairing%2Fsamples%2Fpair-two-devices.sb3) · [SB3をダウンロード](https://kubohiroya.github.io/turbowarp-webrtc-qrcode-pairing/samples/pair-two-devices.sb3)
