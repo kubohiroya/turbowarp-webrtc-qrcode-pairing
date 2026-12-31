@@ -12,5 +12,5 @@
     "skipLibCheck": true,
     "types": ["node", "vitest/globals", "vite/client"]
   },
-  "include": ["src", "tests", "scripts", "connection-check", "vite.connection-check.config.ts"]
+  "include": ["src", "tests", "scripts"]
 }

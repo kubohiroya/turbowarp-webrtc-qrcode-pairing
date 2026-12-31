@@ -12,7 +12,7 @@ A TurboWarp extension for exchanging WebRTC connection information through QR co
 
 **User guide:** [English](https://kubohiroya.github.io/turbowarp-webrtc-qrcode-pairing/)
 
-**Connection check:** [Open the page](https://kubohiroya.github.io/turbowarp-webrtc-qrcode-pairing/connection-check/) on two devices to see whether they can connect by QR codes, with the [rear cameras](https://kubohiroya.github.io/turbowarp-webrtc-qrcode-pairing/connection-check/rear/) or with the [front cameras facing each other](https://kubohiroya.github.io/turbowarp-webrtc-qrcode-pairing/connection-check/face/). It needs no extension. Source: [`connection-check/`](connection-check)
+**Try it without the extension:** connect two devices by QR codes, and their screens become one air hockey table. [Open the app](https://kubohiroya.github.io/turbowarp-webrtc-qrcode-pairing-app/), with the [rear cameras](https://kubohiroya.github.io/turbowarp-webrtc-qrcode-pairing-app/rear/) or with the [front cameras facing each other](https://kubohiroya.github.io/turbowarp-webrtc-qrcode-pairing-app/face/). Source: [turbowarp-webrtc-qrcode-pairing-app](https://github.com/kubohiroya/turbowarp-webrtc-qrcode-pairing-app)
 
 ## Minimal demo
 
