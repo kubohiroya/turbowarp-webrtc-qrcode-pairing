@@ -1,5 +1,6 @@
 import type {PairingErrorCode} from '../errors.js';
 import type {PairingAssembler, PairingCodes} from '../qr/courier.js';
+import type {QrErrorCorrectionLevel} from '../qr/message.js';
 
 export type PairingRole = 'hub' | 'camera';
 
@@ -115,6 +116,8 @@ export interface PairingSessionState {
   /** True once a WebRTC peer exists for `remotePeerId`, so its state is worth polling. */
   peerCreated: boolean;
   timeoutMilliseconds: number;
+  /** How fine the codes may be, if it was set for this session. */
+  fineness: {readonly maxVersion: number; readonly level: QrErrorCorrectionLevel} | undefined;
   startedAtMonotonic: number;
   errorCode: PairingErrorCode | '';
   errorMessage: string;

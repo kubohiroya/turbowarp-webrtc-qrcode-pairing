@@ -403,6 +403,26 @@
           "defaultValue": 600
         }
       }
+    },
+    {
+      "opcode": "setPairingQrFineness",
+      "blockType": "COMMAND",
+      "text": "make pairing QR codes of [SESSION] up to version [VERSION] at error correction [LEVEL]",
+      "description": "Sets how fine the codes of this session may be, from 1 to 40, and their error correction: L, M, Q or H. Codes that were already made are made again from the same message.",
+      "arguments": {
+        "SESSION": {
+          "type": "STRING",
+          "defaultValue": "pairing-1"
+        },
+        "VERSION": {
+          "type": "NUMBER",
+          "defaultValue": 10
+        },
+        "LEVEL": {
+          "type": "STRING",
+          "defaultValue": "M"
+        }
+      }
     }
   ]
 }

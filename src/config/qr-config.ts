@@ -33,7 +33,7 @@ export const qrConfig = Object.freeze({
     : DEFAULT_ANSWER_MAX_VERSION
 });
 
-function isLevel(value: unknown): value is QrErrorCorrectionLevel {
+export function isLevel(value: unknown): value is QrErrorCorrectionLevel {
   return value === 'L' || value === 'M' || value === 'Q' || value === 'H';
 }
 

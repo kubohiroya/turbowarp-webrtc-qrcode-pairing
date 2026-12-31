@@ -134,7 +134,9 @@ say (join (join (current pairing QR part of [pairing-1]) " / ") (pairing QR part
   のQRは、720pの画面の大半を占める必要があり、斜めからは読めませんでした。QRは既定で
   version 10まで（約1,250文字のOfferで約8枚）です。`0.8.2`まではOfferが15、Answerが20でした。
   上限は起動時に`globalThis.__TWQP_QR_CONFIG__ = {offerMaxVersion: 10, answerMaxVersion: 10};`
-  （それぞれ1〜40）で変えられます。
+  （それぞれ1〜40）で変えられます。セッションごとに実行中に変えるには
+  `make pairing QR codes of [SESSION] up to version [VERSION] at error correction [LEVEL]`を
+  使います。作成済みのQRコードも、同じメッセージから分割し直します。
 - 誤り訂正レベルを上げると光学条件に強くなりますが、1枚あたりの文字数が減るため枚数が増えます。
   既定は`M`です。読取りが不安定なら同じオブジェクトで`errorCorrectionLevel: 'Q'`か`'H'`を指定
   してください。1メッセージは連結QRコードの上限の16枚までで、超えると`start offer pairing`が

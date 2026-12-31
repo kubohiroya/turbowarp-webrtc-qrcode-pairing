@@ -1,12 +1,14 @@
 import {systemMonotonicClock, type MonotonicClock} from '../clock.js';
 import {featureFlags} from '../config/feature-flags.js';
-import {qrConfig} from '../config/qr-config.js';
+import {isLevel, qrConfig} from '../config/qr-config.js';
 import {QrPairingError, type PairingErrorCode} from '../errors.js';
 import type {AddOutcome, StructuredAppendRead} from '@kubohiroya/qrcode-structured-append';
 import {
   createPairingCodes,
   PairingAssembler,
   readPairingMessage,
+  requireVersion,
+  splitMessage,
   type CreateCodesOptions,
   type PairingCodes
 } from '../qr/courier.js';
@@ -235,7 +237,7 @@ export class PairingController {
     }
 
     let outcome = this.addTo(session, session.assembler, symbol);
-    if (outcome.result === 'foreign' && !session.assembler.headerVerified) {
+    if (outcome.result === 'foreign') {
       outcome = this.offerToCandidate(session, symbol) ?? outcome;
     }
     if (outcome.result === 'foreign') {
@@ -348,6 +350,11 @@ export class PairingController {
       const header = candidate.header();
       if (!header) return undefined;
       this.verifyHeader(session, header);
+      // Once the message is known, only the same one, split anew by its sender, takes its place.
+      const held = session.assembler.headerVerified
+        ? session.assembler.header()?.messageId
+        : undefined;
+      if (held !== undefined && held !== header.messageId) return undefined;
       candidate.headerVerified = true;
       session.assembler = candidate;
       session.candidate = new PairingAssembler();
@@ -554,6 +561,26 @@ export class PairingController {
     session.timeoutMilliseconds = Math.floor(seconds * 1000);
   }
 
+  /**
+   * Sets how fine the codes of one session may be. A message already split is split again; it stays the
+   * same message, so a device that has read part of it only starts its collection over.
+   */
+  public setFineness(sessionKey: string, version: number, level: string): void {
+    const session = this.requireSession(sessionKey);
+    const maxVersion = requireVersion(version);
+    if (!isLevel(level)) {
+      throw new QrPairingError('invalid-argument', 'QR error correction must be L, M, Q, or H.');
+    }
+    const {outgoing} = session;
+    if (outgoing) {
+      const split = splitMessage(outgoing.text, level, maxVersion);
+      session.outgoing = {...outgoing, ...split};
+      session.outgoingSvgs = split.svgs;
+      session.outgoingCurrentIndex = -1;
+    }
+    session.fineness = {maxVersion, level};
+  }
+
   // --- Observation ---------------------------------------------------------
 
   public progress(sessionKey: string): PairingProgress {
@@ -733,8 +760,10 @@ export class PairingController {
     const common = {
       senderPeerId: session.localPeerId,
       targetPeerId: session.remotePeerId,
-      errorCorrectionLevel: this.errorCorrectionLevel,
-      maxVersion: kind === 'offer' ? this.offerMaxVersion : this.answerMaxVersion,
+      errorCorrectionLevel: session.fineness?.level ?? this.errorCorrectionLevel,
+      maxVersion:
+        session.fineness?.maxVersion ??
+        (kind === 'offer' ? this.offerMaxVersion : this.answerMaxVersion),
       createdAt: this.now()
     };
     return kind === 'offer'
@@ -835,6 +864,7 @@ export class PairingController {
       delivered: false,
       peerCreated: false,
       timeoutMilliseconds: DEFAULT_TIMEOUT_SECONDS * 1000,
+      fineness: undefined,
       startedAtMonotonic: this.clock.nowMilliseconds(),
       errorCode: '',
       errorMessage: '',

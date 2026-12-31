@@ -106,6 +106,44 @@ describe('offer and answer round trip', () => {
     camera.dispose();
   });
 
+  it('splits a message anew, also while the other device is reading it', async () => {
+    const {hub, camera} = createPair(1100);
+    camera.startAnswerPairing({sessionKey: 's', expectedLocalPeerId: ''});
+    camera.setFineness('s', 20, 'L');
+    await hub.startOfferPairing({sessionKey: 's', localPeerId: 'studio', remotePeerId: 'cam-A'});
+    const coarse = outgoingReads(hub, 's');
+    const text = hub.messageText('s');
+    // The header is known by then, so another message would be turned away.
+    await carry(camera, 's', coarse.slice(0, coarse.length - 1));
+
+    hub.setFineness('s', 20, 'L');
+    const fine = outgoingReads(hub, 's');
+    expect(fine.length).toBeLessThan(coarse.length);
+    expect(hub.messageText('s')).toBe(text);
+    expect(hub.progress('s').outgoingCurrentPart).toBe(0);
+    await carry(camera, 's', fine);
+    expect(camera.progress('s').phase).toBe('answer-ready');
+    // Set before the message was made.
+    expect(camera.outgoingSymbols('s').length).toBeLessThanOrEqual(fine.length);
+    await carry(hub, 's', outgoingReads(camera, 's'));
+    expect(hub.progress('s').phase).toBe('connecting');
+
+    hub.dispose();
+    camera.dispose();
+  });
+
+  it('refuses a fineness no QR code has, and keeps the codes', async () => {
+    const {hub, camera} = createPair(1100);
+    await hub.startOfferPairing({sessionKey: 's', localPeerId: 'studio', remotePeerId: 'cam-A'});
+    const before = hub.outgoingSymbols('s');
+    expect(() => hub.setFineness('s', 41, 'M')).toThrow();
+    expect(() => hub.setFineness('s', 10, 'X')).toThrow();
+    expect(() => hub.setFineness('s', 1, 'H')).toThrow();
+    expect(hub.outgoingSymbols('s')).toBe(before);
+    hub.dispose();
+    camera.dispose();
+  });
+
   it('carries a multi-part exchange out of order and with duplicates', async () => {
     const {hub, camera} = createPair(1100);
 

@@ -375,6 +375,25 @@
           "defaultValue": 600
         }
       }
+    },
+    {
+      "opcode": "setPairingQrFineness",
+      "blockType": "command",
+      "text": "make pairing QR codes of [SESSION] up to version [VERSION] at error correction [LEVEL]",
+      "arguments": {
+        "SESSION": {
+          "type": "string",
+          "defaultValue": "pairing-1"
+        },
+        "VERSION": {
+          "type": "number",
+          "defaultValue": 10
+        },
+        "LEVEL": {
+          "type": "string",
+          "defaultValue": "M"
+        }
+      }
     }
   ]
 }

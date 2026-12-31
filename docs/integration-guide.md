@@ -139,7 +139,10 @@ Practical points:
   29-32 offer had to fill most of a 720p frame and failed when seen from an angle. Codes are at
   most QR version 10 by default, about eight for an offer of 1,250 characters. Up to 0.8.2 the caps
   were 15 for offers and 20 for answers. Change the caps at startup with
-  `globalThis.__TWQP_QR_CONFIG__ = {offerMaxVersion: 10, answerMaxVersion: 10};` (1 to 40 each).
+  `globalThis.__TWQP_QR_CONFIG__ = {offerMaxVersion: 10, answerMaxVersion: 10};` (1 to 40 each). To change them
+  for one session while the project runs, use
+  `make pairing QR codes of [SESSION] up to version [VERSION] at error correction [LEVEL]`. Codes that
+  were already made are split again from the same message.
 - Higher error correction survives worse optics but fits fewer characters per code, which means more
   codes. `M` is the default; set `errorCorrectionLevel: 'Q'` or `'H'` in the same object if reading is
   unreliable. A message may take at most 16 codes, the Structured Append limit; beyond that,

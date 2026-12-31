@@ -3,7 +3,7 @@
 // Description: Exchanges WebRTC offers and answers by carrying them optically as QR codes.
 // By: Hiroya Kubo
 // License: MPL-2.0
-// Version: 0.9.0
+// Version: 0.10.0
 // Package: @kubohiroya/turbowarp-webrtc-qrcode-pairing
 // Repository: https://github.com/kubohiroya/turbowarp-webrtc-qrcode-pairing
 
@@ -586,6 +586,26 @@ var block_definitions_default = {
 				"SECONDS": {
 					"type": "NUMBER",
 					"defaultValue": 600
+				}
+			}
+		},
+		{
+			"opcode": "setPairingQrFineness",
+			"blockType": "COMMAND",
+			"text": "make pairing QR codes of [SESSION] up to version [VERSION] at error correction [LEVEL]",
+			"description": "Sets how fine the codes of this session may be, from 1 to 40, and their error correction: L, M, Q or H. Codes that were already made are made again from the same message.",
+			"arguments": {
+				"SESSION": {
+					"type": "STRING",
+					"defaultValue": "pairing-1"
+				},
+				"VERSION": {
+					"type": "NUMBER",
+					"defaultValue": 10
+				},
+				"LEVEL": {
+					"type": "STRING",
+					"defaultValue": "M"
 				}
 			}
 		}
@@ -3204,10 +3224,19 @@ async function createPairingCodes(payload, options) {
 		},
 		payload
 	});
+	return {
+		...splitMessage(text, options.errorCorrectionLevel ?? "M", maxVersion),
+		text,
+		sessionId,
+		messageId
+	};
+}
+/** Splits a whole message into codes. The same message may be split again, finer or coarser. */
+function splitMessage(text, level, maxVersion) {
 	let symbols;
 	try {
 		symbols = createStructuredAppend(text, {
-			level: options.errorCorrectionLevel ?? "M",
+			level,
 			maxVersion
 		});
 	} catch (error) {
@@ -3216,10 +3245,7 @@ async function createPairingCodes(payload, options) {
 	}
 	return {
 		symbols,
-		svgs: symbols.map((symbol) => symbol.toSvg()),
-		text,
-		sessionId,
-		messageId
+		svgs: symbols.map((symbol) => symbol.toSvg())
 	};
 }
 /** Reads the whole message the codes carry, and checks it against its hash. */
@@ -3687,7 +3713,7 @@ var PairingController = class {
 			throw alreadyAccepted();
 		}
 		let outcome = this.addTo(session, session.assembler, symbol);
-		if (outcome.result === "foreign" && !session.assembler.headerVerified) outcome = this.offerToCandidate(session, symbol) ?? outcome;
+		if (outcome.result === "foreign") outcome = this.offerToCandidate(session, symbol) ?? outcome;
 		if (outcome.result === "foreign") {
 			this.noteRead(session, "foreign", "message-mismatch");
 			throw new QrPairingError("message-mismatch", "QR code belongs to another sequence than the one being collected.");
@@ -3780,6 +3806,8 @@ var PairingController = class {
 			const header = candidate.header();
 			if (!header) return void 0;
 			this.verifyHeader(session, header);
+			const held = session.assembler.headerVerified ? session.assembler.header()?.messageId : void 0;
+			if (held !== void 0 && held !== header.messageId) return void 0;
 			candidate.headerVerified = true;
 			session.assembler = candidate;
 			session.candidate = new PairingAssembler();
@@ -3916,6 +3944,29 @@ var PairingController = class {
 		const session = this.requireSession(sessionKey);
 		if (!Number.isFinite(seconds) || seconds < 1 || seconds > 3600) throw new QrPairingError("invalid-argument", `Pairing timeout must be between 1 and ${MAX_TIMEOUT_SECONDS} seconds.`);
 		session.timeoutMilliseconds = Math.floor(seconds * 1e3);
+	}
+	/**
+	* Sets how fine the codes of one session may be. A message already split is split again; it stays the
+	* same message, so a device that has read part of it only starts its collection over.
+	*/
+	setFineness(sessionKey, version, level) {
+		const session = this.requireSession(sessionKey);
+		const maxVersion = requireVersion(version);
+		if (!isLevel(level)) throw new QrPairingError("invalid-argument", "QR error correction must be L, M, Q, or H.");
+		const { outgoing } = session;
+		if (outgoing) {
+			const split = splitMessage(outgoing.text, level, maxVersion);
+			session.outgoing = {
+				...outgoing,
+				...split
+			};
+			session.outgoingSvgs = split.svgs;
+			session.outgoingCurrentIndex = -1;
+		}
+		session.fineness = {
+			maxVersion,
+			level
+		};
 	}
 	progress(sessionKey) {
 		const session = this.sessions.get(sessionKey.trim());
@@ -4058,8 +4109,8 @@ var PairingController = class {
 		const common = {
 			senderPeerId: session.localPeerId,
 			targetPeerId: session.remotePeerId,
-			errorCorrectionLevel: this.errorCorrectionLevel,
-			maxVersion: kind === "offer" ? this.offerMaxVersion : this.answerMaxVersion,
+			errorCorrectionLevel: session.fineness?.level ?? this.errorCorrectionLevel,
+			maxVersion: session.fineness?.maxVersion ?? (kind === "offer" ? this.offerMaxVersion : this.answerMaxVersion),
 			createdAt: this.now()
 		};
 		return kind === "offer" ? {
@@ -4127,6 +4178,7 @@ var PairingController = class {
 			delivered: false,
 			peerCreated: false,
 			timeoutMilliseconds: 6e5,
+			fineness: void 0,
 			startedAtMonotonic: this.clock.nowMilliseconds(),
 			errorCode: "",
 			errorMessage: "",
@@ -4446,6 +4498,9 @@ var WebRtcQrCodePairingExtension = class {
 	}
 	setPairingTimeout(args) {
 		this.pairing.setTimeoutSeconds(Scratch.Cast.toString(args.SESSION), Scratch.Cast.toNumber(args.SECONDS));
+	}
+	setPairingQrFineness(args) {
+		this.pairing.setFineness(Scratch.Cast.toString(args.SESSION), Scratch.Cast.toNumber(args.VERSION), Scratch.Cast.toString(args.LEVEL));
 	}
 	dispose() {
 		this.fixedEditorsDispose?.();

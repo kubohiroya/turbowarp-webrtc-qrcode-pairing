@@ -89,10 +89,19 @@ export async function createPairingCodes(
     },
     payload
   });
+  return {...splitMessage(text, options.errorCorrectionLevel ?? 'M', maxVersion), text, sessionId, messageId};
+}
+
+/** Splits a whole message into codes. The same message may be split again, finer or coarser. */
+export function splitMessage(
+  text: string,
+  level: QrErrorCorrectionLevel,
+  maxVersion: number
+): Pick<PairingCodes, 'symbols' | 'svgs'> {
   let symbols: StructuredAppendSymbol[];
   try {
     symbols = createStructuredAppend(text, {
-      level: options.errorCorrectionLevel ?? 'M',
+      level,
       maxVersion
     });
   } catch (error) {
@@ -107,13 +116,7 @@ export async function createPairingCodes(
       cause: error
     });
   }
-  return {
-    symbols,
-    svgs: symbols.map((symbol) => symbol.toSvg()),
-    text,
-    sessionId,
-    messageId
-  };
+  return {symbols, svgs: symbols.map((symbol) => symbol.toSvg())};
 }
 
 /** Reads the whole message the codes carry, and checks it against its hash. */

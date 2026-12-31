@@ -132,7 +132,7 @@ pnpm run dev
 
 Build output: `dist/webrtc-qrcode-pairing.js` and `dist/extension-manifest.json`. Load the JavaScript file as a custom TurboWarp extension. The manifest always records every declared block, including blocks the feature flag hides at runtime: it is the build-time contract, not the runtime state.
 
-Package name and version: `@kubohiroya/turbowarp-webrtc-qrcode-pairing@0.9.0`.
+Package name and version: `@kubohiroya/turbowarp-webrtc-qrcode-pairing@0.10.0`.
 
 ## Block reference
 
@@ -455,6 +455,18 @@ Sets how long the exchange waits, measured on this machine's own clock.
 | Opcode | `setPairingTimeout` |
 | `SESSION` | String, default: `pairing-1` |
 | `SECONDS` | Number, default: `600` |
+
+### `make pairing QR codes of [SESSION] up to version [VERSION] at error correction [LEVEL]`
+
+Sets how fine the codes of this session may be, from 1 to 40, and their error correction: L, M, Q or H. Codes that were already made are made again from the same message.
+
+| Property | Value |
+|---|---|
+| Type | Command |
+| Opcode | `setPairingQrFineness` |
+| `SESSION` | String, default: `pairing-1` |
+| `VERSION` | Number, default: `10` |
+| `LEVEL` | String, default: `M` |
 
 <!-- END GENERATED BLOCKS -->
 
