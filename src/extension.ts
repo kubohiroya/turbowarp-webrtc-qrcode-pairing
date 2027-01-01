@@ -109,6 +109,36 @@ export class WebRtcQrCodePairingExtension implements TurboWarpExtension {
     });
   }
 
+  // --- Two devices facing each other ---------------------------------------
+
+  public startFacingPairing(args: {SESSION: unknown; URL: unknown; CAMERA_ID: unknown}): void {
+    this.pairing.startFacingPairing({
+      sessionKey: Scratch.Cast.toString(args.SESSION),
+      address: Scratch.Cast.toString(args.URL),
+      cameraId: Scratch.Cast.toString(args.CAMERA_ID)
+    });
+  }
+
+  public showFacingQr(args: {SESSION: unknown}, util?: TurboWarpBlockUtility): void {
+    this.pairing.showFacing(Scratch.Cast.toString(args.SESSION), util?.target);
+  }
+
+  public facingState(args: {SESSION: unknown}): string {
+    return this.pairing.facingState(Scratch.Cast.toString(args.SESSION));
+  }
+
+  public facingSeenCount(args: {SESSION: unknown}): number {
+    return this.pairing.facingSeenCount(Scratch.Cast.toString(args.SESSION));
+  }
+
+  public startFacingExchange(args: {SESSION: unknown}): void {
+    this.pairing.startFacingExchange(Scratch.Cast.toString(args.SESSION));
+  }
+
+  public endFacingPairing(args: {SESSION: unknown}): void {
+    this.pairing.endFacing(Scratch.Cast.toString(args.SESSION));
+  }
+
   // --- Receiving -----------------------------------------------------------
 
   public async ingestPairingQrText(args: {TEXT: unknown; SESSION: unknown}): Promise<void> {

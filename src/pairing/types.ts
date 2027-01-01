@@ -1,4 +1,5 @@
 import type {PairingErrorCode} from '../errors.js';
+import type {FacingPairing} from '../facing/pairing.js';
 import type {PairingAssembler, PairingCodes} from '../qr/courier.js';
 import type {QrErrorCorrectionLevel} from '../qr/message.js';
 
@@ -16,6 +17,8 @@ export type PairingPhase =
   // Shared.
   | 'disabled'
   | 'idle'
+  // Two devices facing each other that have not found each other yet.
+  | 'aligning'
   | 'connecting'
   | 'connected'
   | 'cancelled'
@@ -86,9 +89,17 @@ export interface PairingProgress {
   readonly lastReadDetail: string;
 }
 
+export interface FacingSession {
+  readonly pairing: FacingPairing;
+  /** What it was started with, to start it again. */
+  readonly address: string;
+  readonly cameraId: string;
+}
+
 export interface PairingSessionState {
   readonly sessionKey: string;
-  readonly role: PairingRole;
+  /** Devices facing each other settle this between them, so it may change until they have. */
+  role: PairingRole;
   /** What the application asked this device to be called. Empty means "adopt the offer's value". */
   readonly expectedLocalPeerId: string;
   localPeerId: string;
@@ -127,6 +138,8 @@ export interface PairingSessionState {
   /** Aborts an in-flight camera scan when the session ends. */
   scanAbort: AbortController | undefined;
   waiters: {resolve: () => void; reject: (error: unknown) => void}[];
+  /** Two devices facing each other exchange their codes through this, not through the fields above. */
+  facing: FacingSession | undefined;
   readCount: number;
   lastRead: PairingReadResult;
   lastReadDetail: string;

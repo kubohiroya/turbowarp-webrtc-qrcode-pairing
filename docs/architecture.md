@@ -11,6 +11,7 @@ Using the extension: [Integration guide](integration-guide.md) ·
 extension.ts        block facade: casts arguments, delegates, owns runtime listeners
   pairing/          session state machine: phases, epochs, deadlines, resource release
     qr/             pure transport: message format, Structured Append codes, collection, verification
+    facing/         two devices that face each other: status codes, handshake, size and place of the code
     ports/          adapters: WebRTC capability, camera scanning, sprite skins
   errors.ts         error codes shared by the transport and the domain
 ```

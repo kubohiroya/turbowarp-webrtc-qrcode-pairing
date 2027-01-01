@@ -1,4 +1,4 @@
-import {QrPairingError} from '../errors.js';
+import {notInProject, QrPairingError} from '../errors.js';
 
 export const QR_DECODER_KEY = 'ext_kubohiroyazxing';
 export const CAMERA_SOURCE_KEY = 'ext_kubohiroyacamerasource';
@@ -160,7 +160,13 @@ export class CameraQrScanner implements QrScanPort {
 
   private decoder(): QrDecodePort {
     const candidate = this.runtime[QR_DECODER_KEY];
-    if (!isRecord(candidate) || typeof candidate.readFrame !== 'function') {
+    if (!isRecord(candidate)) {
+      throw new QrPairingError(
+        'qr-decoder-missing',
+        notInProject('TurboWarp-ZXing', '`last QR text`')
+      );
+    }
+    if (typeof candidate.readFrame !== 'function') {
       throw new QrPairingError(
         'qr-decoder-missing',
         'Scanning pairing QR codes requires @kubohiroya/turbowarp-zxing 0.11.0 or later.'
@@ -181,7 +187,7 @@ export class CameraQrScanner implements QrScanPort {
     if (!isRecord(candidate) || typeof candidate.acquireCamera !== 'function') {
       throw new QrPairingError(
         'camera-unavailable',
-        'Scanning pairing QR codes requires @kubohiroya/turbowarp-camera-source.'
+        notInProject('TurboWarp-Camera-Source')
       );
     }
     return candidate as unknown as CameraSourcePort;

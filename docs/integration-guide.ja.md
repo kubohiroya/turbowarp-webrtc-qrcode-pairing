@@ -15,6 +15,12 @@ TurboWarpのプロジェクトから本拡張で2台の端末をペアリング�
 | `turbowarp-zxing` 0.11.0以降 | カメラフレームからのQRデコード。連結QRコードの位置も読む |
 | `turbowarp-camera-source` | カメラの取得とフレームの提供 |
 
+**それぞれの拡張のブロックを、プロジェクトのスクリプトに1つ以上置いてください。** TurboWarpは、
+ブロックを使っている拡張だけをプロジェクトと一緒に保存し、読み込みます。走査には`turbowarp-zxing`の
+ブロックが要らないため、作っている間は動いても、保存して開き直すと拡張が無くなり、
+`qr-decoder-missing`になります。たとえば緑の旗の下の`set [unused] to (last QR text)`のように、
+支障のない場所に`last QR text`を置きます。スクリプトにつながっていないブロックでも構いません。
+
 `turbowarp-webrtc`はruntime capability **v3**を公開している必要があります。0.4.0以降が該当します。
 0.3.0以前はv2までで、`createOffer`と`getOffer`はありますが`acceptOffer`、`getAnswer`、
 `acceptAnswer`、`connectionState`が無いため往復を完結できません。古い版では
@@ -202,6 +208,7 @@ say (join "未取得: " (missing parts of [pairing-1]))
 | `offer-received` | camera: Offerが検証を通った |
 | `creating-answer` | camera: WebRTCのAnswer生成待ち |
 | `answer-ready` | camera: Answer QRの表示準備ができた |
+| `aligning` | [向かい合わせ](#13-向かい合わせの2台)で、互いを探している |
 | `connecting` | 接続情報をWebRTCへ渡した。接続はまだ |
 | `connected` | WebRTCが接続成立を報告した |
 | `cancelled` / `expired` / `failed` | 交換が終了した |
@@ -248,8 +255,8 @@ QRのSVGとdata URIを返すブロックは空の文字列を返します。
 | コード | 状況 | 対処 |
 |---|---|---|
 | `feature-disabled` | 起動時フラグが無効 | 読込み前に`__TWQP_FEATURE_FLAGS__`を設定する |
-| `webrtc-capability-missing` | `turbowarp-webrtc`が無いかv3未満 | 先に読み込む。capability v3が必要 |
-| `qr-decoder-missing` / `camera-unavailable` | `turbowarp-zxing` 0.11.0以降か`turbowarp-camera-source`が無い、またはカメラ取得に失敗 | 先に読み込む。カメラの許可を確認する |
+| `webrtc-capability-missing` | `turbowarp-webrtc`が無いかv3未満 | 先に読み込み、そのブロックをプロジェクトに置く。capability v3が必要 |
+| `qr-decoder-missing` / `camera-unavailable` | `turbowarp-zxing` 0.11.0以降か`turbowarp-camera-source`が無い、またはカメラ取得に失敗 | 先に読み込み、[それぞれのブロックをプロジェクトに置く](#1-準備)。カメラの許可を確認する |
 | `renderer-unavailable` | スプライトに一時skinを設定できない | ステージやクローンではなく通常のスプライトを使う。またはSVGを自分で表示する |
 | `unsupported-protocol` | `twqr/3`ではないメッセージ | 旧版の`twqr/1`・`twqr/2`か`twmp-qr/1`、または別製品のQR |
 | `length-mismatch` | QRは揃ったが長さが合わない | 走査中はメッセージを破棄して読み直す。続くなら誤り訂正レベルを上げる |
@@ -288,3 +295,38 @@ Answer: 枚数 =   / QR version =   / 誤り訂正 =   / 画面輝度
 エラー: code =   / 状況 =
 備考:
 ```
+
+## 13. 向かい合わせの2台
+
+ノートPCとスマートフォンのように、どちらの端末も画面と同じ側にカメラがあれば、2台は互いを同時に
+読めます。QRを運ぶ人も、切り替える人も要りません。両方の端末で同じスクリプトを動かします。
+
+```
+when green flag clicked
+  start facing pairing [pairing-1] at address [https://example.com/] with camera [default]
+  show facing QR of [pairing-1] on this sprite
+  wait until pairing [pairing-1] is connected
+  end facing pairing [pairing-1]
+```
+
+2台は互いを見つけ、どちらがOfferを作るかを決め、QRをどこまで細かくできるかを調べて交換します。
+読めたQRを互いに伝えるので、まだ必要なQRだけが表示されます。
+
+- **アドレス** — 相手が見えない間のQRは、このアドレスの後ろに`#`と端末の番号を付けたものです。どの
+  カメラアプリでも開けるので、2台目はこれでプロジェクトを開けます。公開先が複数あるときは、空白で
+  区切ってすべて指定します。表示するのは先頭のアドレスです。
+- **QRの大きさ** — どのQRも、スプライトの大きさ100%で幅360です。位置と大きさは自由に決められます。
+  大きい画面では、スマートフォンほどの大きさにすると、双方のカメラに収まる近さで読めます。最後のQRは
+  `end facing pairing`まで残ります。
+- **進み具合** — `facing state of [SESSION]`は、`searching`（探している）、`seen`（相手が見えた）、`facing`
+  （互いに見えた）、`ready`、`exchanging`、`connecting`、`connected`の順に進みます。`lost`は、始めた後に
+  見失った状態で、見つけ直すのも自動です。`facing codes seen`はQRを読むたびに増えるので、相手が見えている
+  合図に使えます。`received parts`などのブロックも、ふだんどおり使えます。
+- **すぐに始める** — 交換は、互いに1秒間見えてから始まります。`start facing exchange of [SESSION] now`は
+  待たずに始めます。どちらか1台で実行すれば足ります。
+- **カメラ** — 同じ名前のまま別のカメラに切り替えると、切り替えた先で読み続けます。
+- **呼び名** — 2台は互いを`one`と`two`と呼びます。WebRTCのブロックには`remote peer of [SESSION]`を渡します。
+  そのため、この方法の接続は1台につき同時に1つです。
+- **期限** — 互いを探している間はありません。QRを読み終えてからは、30秒（`set pairing timeout`で変更可）以内に
+  接続しなければ期限切れです。
+- `make pairing QR codes`と`receive pairing message`は使えません。どちらも2台が自動で決めます。

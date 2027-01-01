@@ -47,6 +47,16 @@ test('stale assets fail check without overwriting the distributed sample', async
   assert.deepEqual(await readFile(path), before);
 });
 
+test('a companion extension without a block in the sample is rejected, as TurboWarp would not load it', async t => {
+  const {dir, name} = await fixture(t);
+  const path = join(dir, `samples/${name}/project.json`);
+  const project = await readFile(path, 'utf8');
+  await writeFile(path, project.replaceAll('"kubohiroyazxing_', '"operator_'));
+  const checked = run(dir, 'build-samples', '--check');
+  assert.notEqual(checked.status, 0);
+  assert.match(checked.stderr, /No block of kubohiroyazxing/);
+});
+
 test('an extension block removed from the definitions is rejected', async t => {
   const {dir} = await fixture(t);
   const path = join(dir, 'src/block-definitions.json');

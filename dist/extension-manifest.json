@@ -13,8 +13,38 @@
       ]
     },
     {
+      "opcode": "endFacingPairing",
+      "blockType": "COMMAND",
+      "arguments": [
+        {
+          "id": "SESSION",
+          "type": "STRING"
+        }
+      ]
+    },
+    {
       "opcode": "endPairingQrDisplay",
       "blockType": "COMMAND",
+      "arguments": [
+        {
+          "id": "SESSION",
+          "type": "STRING"
+        }
+      ]
+    },
+    {
+      "opcode": "facingSeenCount",
+      "blockType": "REPORTER",
+      "arguments": [
+        {
+          "id": "SESSION",
+          "type": "STRING"
+        }
+      ]
+    },
+    {
+      "opcode": "facingState",
+      "blockType": "REPORTER",
       "arguments": [
         {
           "id": "SESSION",
@@ -300,6 +330,16 @@
       ]
     },
     {
+      "opcode": "showFacingQr",
+      "blockType": "COMMAND",
+      "arguments": [
+        {
+          "id": "SESSION",
+          "type": "STRING"
+        }
+      ]
+    },
+    {
       "opcode": "showNextPairingQrPart",
       "blockType": "COMMAND",
       "arguments": [
@@ -333,6 +373,34 @@
         },
         {
           "id": "SESSION",
+          "type": "STRING"
+        }
+      ]
+    },
+    {
+      "opcode": "startFacingExchange",
+      "blockType": "COMMAND",
+      "arguments": [
+        {
+          "id": "SESSION",
+          "type": "STRING"
+        }
+      ]
+    },
+    {
+      "opcode": "startFacingPairing",
+      "blockType": "COMMAND",
+      "arguments": [
+        {
+          "id": "CAMERA_ID",
+          "type": "STRING"
+        },
+        {
+          "id": "SESSION",
+          "type": "STRING"
+        },
+        {
+          "id": "URL",
           "type": "STRING"
         }
       ]

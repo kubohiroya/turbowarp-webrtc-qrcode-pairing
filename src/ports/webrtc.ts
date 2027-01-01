@@ -1,4 +1,4 @@
-import {QrPairingError} from '../errors.js';
+import {notInProject, QrPairingError} from '../errors.js';
 
 export const WEBRTC_CAPABILITY_KEY = 'kubohiroyaWebRtcCapability';
 
@@ -37,7 +37,7 @@ const requiredMethods = [
 export function requireWebRtcPairingPort(runtime: TurboWarpRuntime): WebRtcPairingPort {
   const candidate = runtime[WEBRTC_CAPABILITY_KEY];
   if (typeof candidate !== 'object' || candidate === null) {
-    throw new QrPairingError('webrtc-capability-missing', 'TurboWarp WebRTC is not loaded.');
+    throw new QrPairingError('webrtc-capability-missing', notInProject('TurboWarp-WebRTC'));
   }
   const record = candidate as Record<string, unknown>;
   for (const method of requiredMethods) {

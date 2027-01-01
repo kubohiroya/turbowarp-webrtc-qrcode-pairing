@@ -28,6 +28,7 @@ Requires two LAN devices with cameras/screens, HTTPS and camera permission. Real
 - Displays one code at a time on a sprite, so the integration machine can cycle the Offer codes in a loop.
 - Reads the codes in any order, tolerates repeated readings, reports codes of other sequences and ignores them, and reports which codes are still missing.
 - Verifies length and hash before a code reaches WebRTC, and hands each verified code over exactly once.
+- Pairs two devices whose screens and cameras face each other, without anybody turning or carrying a code. See [Two devices that face each other](docs/integration-guide.md#13-two-devices-that-face-each-other).
 - Tracks which offer an answer replies to, so two camera machines never receive each other's connection.
 - Reports transport progress and connection state as separate states, plus errors, cancellation, retry and deadlines.
 
@@ -111,7 +112,7 @@ The caps (1 to 40) decide how fine each code gets. A single version 29-32 code f
 ## Requirements and safety
 
 - Node.js >=24 and pnpm 11.28.8.
-- Companion extensions: `turbowarp-webrtc` for the connection, `turbowarp-zxing` 0.11.0 or later for decoding and `turbowarp-camera-source` for camera frames. Load them before this one. Earlier `turbowarp-zxing` versions return text only and are refused with `qr-decoder-missing`.
+- Companion extensions: `turbowarp-webrtc` for the connection, `turbowarp-zxing` 0.11.0 or later for decoding and `turbowarp-camera-source` for camera frames. Load them before this one, and [leave at least one block of each in the project](docs/integration-guide.md#1-before-you-start): TurboWarp does not load an extension of which a project uses no block. Earlier `turbowarp-zxing` versions return text only and are refused with `qr-decoder-missing`.
 - `turbowarp-webrtc` must publish runtime capability v3, which adds `acceptOffer`, `getAnswer`, `acceptAnswer`, `connectionState`, `hasPeer` and `closePeer`. Version 0.4.0 publishes it; 0.3.0 and earlier publish v2, which can produce an offer but not accept one, so a round trip cannot complete.
 - Carrying a code by QR does not make a connection reachable. Network conditions, ICE and STUN/TURN belong to `turbowarp-webrtc`.
 
@@ -132,7 +133,7 @@ pnpm run dev
 
 Build output: `dist/webrtc-qrcode-pairing.js` and `dist/extension-manifest.json`. Load the JavaScript file as a custom TurboWarp extension. The manifest always records every declared block, including blocks the feature flag hides at runtime: it is the build-time contract, not the runtime state.
 
-Package name and version: `@kubohiroya/turbowarp-webrtc-qrcode-pairing@0.10.0`.
+Package name and version: `@kubohiroya/turbowarp-webrtc-qrcode-pairing@0.11.0`.
 
 ## Block reference
 
@@ -468,6 +469,68 @@ Sets how fine the codes of this session may be, from 1 to 40, and their error co
 | `VERSION` | Number, default: `10` |
 | `LEVEL` | String, default: `M` |
 | `READ` | String, default: `` |
+
+### `start facing pairing [SESSION] at address [URL] with camera [CAMERA_ID]`
+
+Connects two devices whose screens and cameras face each other. Both run this block. They look for each other, agree who starts, choose how fine the QR codes may be, and exchange the codes by themselves, each telling the other which codes it has read. While nobody is in sight the QR code is the address followed by the number of this device, so any camera app can open it. More addresses, separated by spaces, are those at which the other device may be. A session of the same name is replaced.
+
+| Property | Value |
+|---|---|
+| Type | Command |
+| Opcode | `startFacingPairing` |
+| `SESSION` | String, default: `pairing-1` |
+| `URL` | String, default: `https://example.com/` |
+| `CAMERA_ID` | String, default: `default` |
+
+### `show facing QR of [SESSION] on this sprite`
+
+Shows on this sprite whatever QR code the other device needs next, and keeps it up to date until the pairing is over. Every code is as large as the others: 360 units wide at size 100%.
+
+| Property | Value |
+|---|---|
+| Type | Command |
+| Opcode | `showFacingQr` |
+| `SESSION` | String, default: `pairing-1` |
+
+### `facing state of [SESSION]`
+
+How far two devices facing each other are: searching, seen (this one sees the other), facing (both see each other), ready (about to start), exchanging, connecting, connected, or lost (they have to find each other again). Afterwards also failed, cancelled, or expired. Empty without such a session.
+
+| Property | Value |
+|---|---|
+| Type | Reporter |
+| Opcode | `facingState` |
+| `SESSION` | String, default: `pairing-1` |
+
+### `facing codes seen of [SESSION]`
+
+How many times the camera has read a code of the other device. It rises as long as that one is in sight.
+
+| Property | Value |
+|---|---|
+| Type | Reporter |
+| Opcode | `facingSeenCount` |
+| `SESSION` | String, default: `pairing-1` |
+
+### `start facing exchange of [SESSION] now`
+
+Starts without waiting for the second in which the devices have to see each other. Does nothing unless they do.
+
+| Property | Value |
+|---|---|
+| Type | Command |
+| Opcode | `startFacingExchange` |
+| `SESSION` | String, default: `pairing-1` |
+
+### `end facing pairing [SESSION]`
+
+Ends looking for the other device and the exchange, and releases the camera and the sprite. An established connection stays up.
+
+| Property | Value |
+|---|---|
+| Type | Command |
+| Opcode | `endFacingPairing` |
+| `SESSION` | String, default: `pairing-1` |
 
 <!-- END GENERATED BLOCKS -->
 
