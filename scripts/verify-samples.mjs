@@ -11,6 +11,11 @@ import {URL} from 'node:url';
 
 const root = new URL('../', import.meta.url);
 
+// Not deepEqual: on a mismatch it describes every byte, which takes minutes for a real sample.
+function assertSameBytes(actual, expected) {
+  assert.ok(actual.equals(expected), 'The files differ.');
+}
+
 async function fixture(t) {
   const dir = await mkdtemp(join(tmpdir(), 'turbowarp-samples-'));
   t.after(() => rm(dir, {recursive: true, force: true}));
@@ -32,7 +37,7 @@ test('the committed SB3s are current and builds are byte-for-byte reproducible',
   const checked = run(dir, 'build-samples', '--check');
   assert.equal(checked.status, 0, checked.stderr);
   assert.equal(run(dir, 'build-samples').status, 0);
-  assert.deepEqual(await readFile(path), before);
+  assertSameBytes(await readFile(path), before);
 });
 
 test('stale assets fail check without overwriting the distributed sample', async t => {
@@ -44,7 +49,7 @@ test('stale assets fail check without overwriting the distributed sample', async
   const checked = run(dir, 'build-samples', '--check');
   assert.notEqual(checked.status, 0);
   assert.match(checked.stderr, /Stale sample/);
-  assert.deepEqual(await readFile(path), before);
+  assertSameBytes(await readFile(path), before);
 });
 
 test('a companion extension without a block in the sample is rejected, as TurboWarp would not load it', async t => {
@@ -94,9 +99,9 @@ test('the Pages artifact contains directly downloadable SB3 and JS files', async
   const {dir, name} = await fixture(t);
   const built = run(dir, 'prepare-pages');
   assert.equal(built.status, 0, built.stderr);
-  assert.deepEqual(await readFile(join(dir, `_site/samples/${name}.sb3`)), await readFile(join(dir, `samples/${name}.sb3`)));
+  assertSameBytes(await readFile(join(dir, `_site/samples/${name}.sb3`)), await readFile(join(dir, `samples/${name}.sb3`)));
   const manifest = JSON.parse(await readFile(join(dir, 'samples/manifest.json'), 'utf8'));
-  assert.deepEqual(await readFile(join(dir, '_site', manifest.extension.bundle)), await readFile(join(dir, manifest.extension.bundle)));
+  assertSameBytes(await readFile(join(dir, '_site', manifest.extension.bundle)), await readFile(join(dir, manifest.extension.bundle)));
   await assert.rejects(readFile(join(dir, `_site/samples/${name}/project.json`)), {code: 'ENOENT'});
 });
 
