@@ -20,6 +20,20 @@ import {
 /** The same while the user is still placing the devices, where the screen has to tell what is true now. */
 const BLINK_MS = 1200;
 
+/** The same few are shown in turn while aligning. */
+const STATUSES_KEPT = 16;
+
+/**
+ * The limits for a status, and how many bytes surely fit in one code at each. Making a code takes the longer the higher
+ * its limit is, whatever its length: at 20 it holds up the page for a tenth of a second on a slow device, and with it
+ * the camera.
+ */
+const STATUS_LIMITS = [
+  {maxVersion: 6, bytes: 100},
+  {maxVersion: 10, bytes: 200},
+  {maxVersion: 20, bytes: 650}
+] as const;
+
 /** `show` makes the offer, and so shows its codes first. */
 export type Role = 'show' | 'read';
 
@@ -111,6 +125,7 @@ export class FaceHandshake {
   private probes = 0;
   private seenAt = 0;
   private lastText = '';
+  private readonly statuses = new Map<string, Shown>();
   private stopped = false;
   private readonly now: () => number;
 
@@ -512,21 +527,10 @@ export class FaceHandshake {
     );
     if (text === this.lastText) return;
     this.lastText = text;
-    // A low limit also makes the code many times faster, and this one changes with every code read.
-    const [status] = createStructuredAppend(text, {
-      level: 'M',
-      maxVersion: FINENESS.at(-1)?.version ?? 40
-    });
-    if (!status) return;
-    this.options.show({
-      svg: status.toSvg(),
-      read: {
-        bytes: status.bytes,
-        sequenceIndex: -1,
-        sequenceSize: -1,
-        sequenceId: ''
-      }
-    });
+    const shown = this.statuses.get(text) ?? drawStatus(text);
+    if (this.statuses.size >= STATUSES_KEPT) this.statuses.clear();
+    this.statuses.set(text, shown);
+    this.options.show(shown);
   }
 
   private setPhase(phase: FacePhase): void {
@@ -539,4 +543,13 @@ export class FaceHandshake {
   private fail(error: unknown, round: number): void {
     if (!this.stopped && round === this.round) this.options.onError(error);
   }
+}
+
+function drawStatus(text: string): Shown {
+  const {length} = new TextEncoder().encode(text);
+  const maxVersion = STATUS_LIMITS.find(({bytes}) => length <= bytes)?.maxVersion ?? 40;
+  const [status, more] = createStructuredAppend(text, {level: 'M', maxVersion});
+  if (!status || more) throw new Error('The status does not fit in one code.');
+  const read = {bytes: status.bytes, sequenceIndex: -1, sequenceSize: -1, sequenceId: ''};
+  return {svg: status.toSvg(), read};
 }

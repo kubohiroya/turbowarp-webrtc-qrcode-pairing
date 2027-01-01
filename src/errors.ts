@@ -46,3 +46,14 @@ export class QrPairingError extends Error {
     this.code = code;
   }
 }
+
+/**
+ * For an extension that this one works with. TurboWarp saves and loads only the extensions of which a project uses
+ * a block, so one that was there while the project was made may be gone when it is opened again.
+ */
+export function notInProject(name: string, example = ''): string {
+  return (
+    `${name} is not loaded. TurboWarp loads an extension with a project only if the project uses one of its blocks: ` +
+    `add ${name} and leave one of its blocks in a script${example && `, for example ${example}`}.`
+  );
+}

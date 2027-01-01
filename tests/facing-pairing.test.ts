@@ -50,7 +50,7 @@ async function readPicture(svg: string): Promise<QrRead | null> {
 }
 
 function rasterize(svg: string): {data: Uint8ClampedArray; width: number} {
-  const modules = Number(/viewBox="0 0 (\d+)/u.exec(svg)?.[1]);
+  const modules = Math.round(360 / Number(/scale\(([\d.]+)\)/u.exec(svg)?.[1]));
   const scale = 3;
   const width = modules * scale;
   const data = new Uint8ClampedArray(width * width * 4).fill(255);
@@ -238,11 +238,13 @@ describe('two devices facing each other', () => {
     const modules = new Set<string>();
     await until(() => {
       const svg = a.screen.shown.get(a.sprite) ?? '';
-      sizes.add(/^<svg ([^>]*?) xmlns/u.exec(svg)?.[1] ?? '');
-      modules.add(/viewBox="([^"]*)"/u.exec(svg)?.[1] ?? '');
+      sizes.add(/viewBox="([^"]*)"/u.exec(svg)?.[1] ?? '');
+      modules.add(/scale\(([^)]*)\)/u.exec(svg)?.[1] ?? '');
+      expect(svg).toMatch(/^<svg [^>]*><g [^>]*><rect.*<\/g><\/svg>$/u);
+      expect(svg).not.toContain('<svg width');
       return a.state === 'connecting' || b.state === 'connecting';
     }, 20);
-    expect([...sizes]).toEqual(['width="360" height="360"']);
+    expect([...sizes]).toEqual(['0 0 360 360']);
     expect(modules.size).toBeGreaterThan(1);
   });
 
@@ -304,12 +306,22 @@ describe('a facing pairing', () => {
     expect(a.state).toBe('searching');
   });
 
-  it('tells when there is no camera', async () => {
-    const device = new Device('a', {});
-    device.start();
+  // TurboWarp does not load an extension that a project uses no block of.
+  it('tells at once which extension is not loaded, and what to do', async () => {
+    const withoutDecoder = new Device('a', {});
+    withoutDecoder.start();
     await time.advance(10);
-    expect(device.state).toBe('failed');
-    expect(device.controller.progress(ROOM).errorCode).toBe('qr-decoder-missing');
+    const {errorCode, errorMessage} = withoutDecoder.controller.progress(ROOM);
+    expect([withoutDecoder.state, errorCode]).toEqual(['failed', 'qr-decoder-missing']);
+    expect(errorMessage).toContain('leave one of its blocks in a script, for example `last QR text`');
+
+    const controller = new PairingController({enabled: true, runtime: {}, clock: time.clock});
+    controller.startFacingPairing({sessionKey: ROOM, address: PAGE, cameraId: ''});
+    expect(controller.progress(ROOM)).toMatchObject({
+      phase: 'failed',
+      errorCode: 'webrtc-capability-missing',
+      errorMessage: expect.stringContaining('TurboWarp-WebRTC is not loaded') as string
+    });
   });
 
   it('goes on with the next camera after the project has changed it', async () => {

@@ -81,3 +81,6 @@ export const PROBE_MS = 200;
 
 /** Devices that see each other for this long start, or go on, without being told to. */
 export const START_MS = 1000;
+
+/** The side of every code on the sprite. Without it, the size would follow the number of its modules. */
+export const FACING_CODE_SIDE = 360;

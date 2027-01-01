@@ -134,9 +134,11 @@ export async function buildSamples({check = false} = {}) {
     assert.equal(project.targets[0].isStage, true);
     const entries = new Map();
     let extensionBlocks = 0;
+    const used = new Set();
     for (const target of project.targets) {
       const blocks = target.blocks;
       for (const [id, block] of Object.entries(blocks)) {
+        used.add(block.opcode.split('_')[0]);
         if (block.opcode.startsWith(`${extension.id}_`)) {
           assert.ok(opcodes.has(block.opcode) || menuOpcodes.has(block.opcode), `Unknown extension opcode: ${block.opcode}`);
           if (opcodes.has(block.opcode)) extensionBlocks++;
@@ -160,6 +162,7 @@ export async function buildSamples({check = false} = {}) {
     }
     assert.ok(extensionBlocks > 0, 'Each sample must use this extension');
     const dependencies = extension.dependencies ?? [];
+    for (const {id} of dependencies) assert.ok(used.has(id), `No block of ${id} in ${sample.name}: TurboWarp would not load it`);
     project.extensions = [...dependencies.map(dep => dep.id), extension.id];
     // TurboWarp offers the unsandboxed consent checkbox for embedded data URLs.
     // Arbitrary HTTPS extension URLs from projects are always loaded sandboxed.

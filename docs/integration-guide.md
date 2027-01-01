@@ -15,6 +15,12 @@ Load these extensions **before** this one, and run all of them unsandboxed:
 | `turbowarp-zxing` 0.11.0 or later | Decodes QR codes from camera frames, including their Structured Append positions |
 | `turbowarp-camera-source` | Acquires the camera and exposes frames |
 
+**Leave at least one block of each in a script of the project.** TurboWarp saves and loads only the
+extensions of which a project uses a block. Scanning needs no block of `turbowarp-zxing`, so it works
+while you make the project, and after saving and opening it again the extension is gone and scanning
+fails with `qr-decoder-missing`. Put `last QR text` somewhere it does no harm, for example in
+`set [unused] to (last QR text)` under the green flag. A block that is not connected to a script also counts.
+
 `turbowarp-webrtc` must publish runtime capability **v3**, which version 0.4.0 and later do. Version
 0.3.0 and earlier publish v2, which has `createOffer` and `getOffer` but not `acceptOffer`,
 `getAnswer`, `acceptAnswer` or `connectionState`, so a round trip cannot complete. A version that is
@@ -212,6 +218,7 @@ in with `receive pairing message [TEXT] for [SESSION]`.
 | `offer-received` | Camera: the offer passed its checks |
 | `creating-answer` | Camera: waiting for WebRTC to produce the answer |
 | `answer-ready` | Camera: answer QR parts are ready to show |
+| `aligning` | [Facing each other](#13-two-devices-that-face-each-other): the devices are looking for each other |
 | `connecting` | The code reached WebRTC; the connection is not up yet |
 | `connected` | WebRTC reports an established connection |
 | `cancelled` / `expired` / `failed` | The exchange ended |
@@ -260,8 +267,8 @@ sentence for the operator. Neither ever contains the connection code itself.
 | Code | What happened | What to do |
 |---|---|---|
 | `feature-disabled` | The startup flag is off | Set `__TWQP_FEATURE_FLAGS__` before loading |
-| `webrtc-capability-missing` | `turbowarp-webrtc` is absent or older than v3 | Load it first; it must publish capability v3 |
-| `qr-decoder-missing` / `camera-unavailable` | `turbowarp-zxing` 0.11.0 or later or `turbowarp-camera-source` is absent, or the camera failed | Load them first; check camera permission |
+| `webrtc-capability-missing` | `turbowarp-webrtc` is absent or older than v3 | Load it first and leave one of its blocks in the project; it must publish capability v3 |
+| `qr-decoder-missing` / `camera-unavailable` | `turbowarp-zxing` 0.11.0 or later or `turbowarp-camera-source` is absent, or the camera failed | Load them first and [leave a block of each in the project](#1-before-you-start); check camera permission |
 | `renderer-unavailable` | The sprite cannot take a temporary skin | Use a normal sprite, not the stage or a clone; or display the SVG yourself |
 | `unsupported-protocol` | The message is not `twqr/3` | A `twqr/1`, `twqr/2` or `twmp-qr/1` code from an older version, or another product's QR |
 | `length-mismatch` | The codes joined, but the message has the wrong length | Scanning drops the message and reads it again; raise error correction if it keeps happening |
@@ -303,3 +310,38 @@ Result: connected = yes|no / connection state =   / test message exchanged = yes
 Error: code =   / circumstances =
 Notes:
 ```
+
+## 13. Two devices that face each other
+
+Where each device has a camera on the side of its screen, such as a laptop and a phone, the two can read
+each other at the same time. Nobody carries or turns any code. Both devices run the same script:
+
+```
+when green flag clicked
+  start facing pairing [pairing-1] at address [https://example.com/] with camera [default]
+  show facing QR of [pairing-1] on this sprite
+  wait until pairing [pairing-1] is connected
+  end facing pairing [pairing-1]
+```
+
+The devices look for each other, agree who makes the offer, find out how fine the codes may be, and exchange
+them. Each tells the other which codes it has read, so only those still needed are shown.
+
+- **Address.** While nobody is in sight, the code is this address with the number of the device behind a `#`.
+  Any camera app opens it, so a second device gets to the project that way. Where a project is published at
+  several addresses, give all of them, separated by spaces. The first is shown.
+- **The code.** Every code is 360 units wide at size 100%. Place and size the sprite as you like: on a large
+  screen, a code about as large as a phone can be read with the devices close enough for both cameras.
+  The last code stays until `end facing pairing`.
+- **Progress.** `facing state of [SESSION]` is `searching`, `seen` (this device sees the other), `facing` (both
+  see each other), `ready`, `exchanging`, `connecting` and `connected`. `lost` means that they had started and
+  have to find each other again, which they do by themselves. `facing codes seen` rises with every code read,
+  for a sign that the other device is in sight. `received parts` and the other reporters work as usual.
+- **Start at once.** The exchange starts after both have seen each other for a second.
+  `start facing exchange of [SESSION] now` does not wait, and one of the two devices is enough.
+- **Camera.** When the project changes to another camera under the same name, reading goes on with that one.
+- **Names.** The devices call each other `one` and `two`: read `remote peer of [SESSION]` for the WebRTC blocks. So a
+  device can have one connection of this kind at a time.
+- **Time limit.** There is none while the devices look for each other. Once the codes are read, the connection has
+  to come up within 30 seconds, or what `set pairing timeout` says.
+- `make pairing QR codes` and `receive pairing message` do not apply here: the devices settle both themselves.

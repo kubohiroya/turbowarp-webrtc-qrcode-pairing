@@ -32,6 +32,7 @@ QRコードを使ってWebRTCの接続情報を交換するTurboWarp拡張です
 - スプライト上に1枚ずつ表示します。統合側端末はOfferのQRをコマ送りでループ表示できます。
 - 読み取ったQRを順不同で受け付け、同じQRの重複読取りを許容し、別の連結QRの読取りは報告して無視し、未取得のQRを報告します。
 - 長さとハッシュを検証してからWebRTCへ渡し、検証済みの接続情報を一度だけ引き渡します。
+- 画面とカメラが向かい合う2台を、QRを運んだり切り替えたりする人なしでペアリングします。[向かい合わせの2台](docs/integration-guide.ja.md#13-向かい合わせの2台)を参照してください。
 - Answerがどの Offer への応答かを追跡し、2台のカメラ側端末の接続情報が入れ替わらないようにします。
 - 搬送の進捗と接続状態を別々の状態として報告します。エラー、取消、再試行、期限にも対応します。
 
@@ -131,7 +132,7 @@ pnpm run dev
 ## 必要な環境と注意
 
 - Node.js >=24、pnpm 11.28.8。
-- 併用する拡張: 接続は`turbowarp-webrtc`、QRのデコードは`turbowarp-zxing` 0.11.0以降、カメラフレームは`turbowarp-camera-source`。本拡張より先に読み込んでください。それより前の`turbowarp-zxing`はテキストしか返さないため、`qr-decoder-missing`として拒否します。
+- 併用する拡張: 接続は`turbowarp-webrtc`、QRのデコードは`turbowarp-zxing` 0.11.0以降、カメラフレームは`turbowarp-camera-source`。本拡張より先に読み込み、[それぞれのブロックをプロジェクトに1つ以上置いて](docs/integration-guide.ja.md#1-準備)ください。TurboWarpは、ブロックを使っていない拡張をプロジェクトと一緒に読み込みません。それより前の`turbowarp-zxing`はテキストしか返さないため、`qr-decoder-missing`として拒否します。
 - `turbowarp-webrtc`はruntime capability v3（`acceptOffer`、`getAnswer`、`acceptAnswer`、`connectionState`、`hasPeer`、`closePeer`）を公開している必要があります。0.4.0以降が該当します。0.3.0以前はv2までで、Offerは作れても受理できないため往復を完結できません。
 - QRで接続情報を運べたことは、接続が到達可能であることを意味しません。ネットワーク条件、ICE、STUN／TURNは`turbowarp-webrtc`の責務です。
 

@@ -88,7 +88,18 @@ Offer全part受信後の`acceptOffer`とAnswer分割は内部で自動実行し�
 | `setPairingTimeout` | COMMAND | `set pairing timeout of [SESSION] to [SECONDS] seconds` | 1〜3600。範囲外は`invalid-argument` |
 | `setPairingQrFineness` | COMMAND | `make pairing QR codes of [SESSION] up to version [VERSION] at error correction [LEVEL] without those read [READ]` | version 1〜40、LEVELはL・M・Q・H。作成済みのQRコードは分割し直す。READは今のQRごとの1（読めた）と0（まだ）の並びで、0の部分だけを分け直す。空ならメッセージ全体。範囲外は`invalid-argument` |
 
-合計 29 opcode（COMMAND 12 / REPORTER 16 / BOOLEAN 1）。実装時に `pairingQrPartDataUri` と `pairingRemainingSeconds` を加え、表示選択と表示適用を分けた結果。
+### 向かい合わせの2台（0.11.0）
+
+| opcode | 種類 | テキスト | 備考 |
+|---|---|---|---|
+| `startFacingPairing` | COMMAND | `start facing pairing [SESSION] at address [URL] with camera [CAMERA_ID]` | 両端末で同じブロックを実行する。役割、細かさ、表示するQRは2台が決める。同名のsessionは置き換える |
+| `showFacingQr` | COMMAND | `show facing QR of [SESSION] on this sprite` | 相手が次に必要とするQRを表示し続ける。幅は常に360 |
+| `facingState` | REPORTER | `facing state of [SESSION]` | searching・seen・facing・ready・exchanging・connecting・connected・lost、終了後はfailed・cancelled・expired |
+| `facingSeenCount` | REPORTER | `facing codes seen of [SESSION]` | 相手のQRを読んだ回数 |
+| `startFacingExchange` | COMMAND | `start facing exchange of [SESSION] now` | 1秒待たずに始める。互いに見えていなければ何もしない |
+| `endFacingPairing` | COMMAND | `end facing pairing [SESSION]` | カメラとスプライトを解放する。成立済み接続は切らない |
+
+0.1.0の時点で合計 29 opcode（COMMAND 12 / REPORTER 16 / BOOLEAN 1）。実装時に `pairingQrPartDataUri` と `pairingRemainingSeconds` を加え、表示選択と表示適用を分けた結果。
 
 ## 8. エラーの返し方
 

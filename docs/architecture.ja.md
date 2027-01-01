@@ -11,6 +11,7 @@
 extension.ts        ブロックのファサード。引数のCastと委譲、runtimeリスナの保持
   pairing/          sessionの状態機械。phase、epoch、期限、資源解放
     qr/             純粋な搬送処理。メッセージ形式、連結QRコード、収集、検証
+    facing/         向かい合わせの2台。状態のQR、手順、QRの大きさと位置
     ports/          アダプタ。WebRTC能力、カメラ走査、スプライトのskin
   errors.ts         搬送層とドメイン層が共有するエラーコード
 ```

@@ -243,6 +243,13 @@ export class PairingController {
     session.timeoutMilliseconds = FACING_TIMEOUT_SECONDS * 1000;
     this.sessions.set(sessionKey, session);
     this.scheduleTick(session);
+    try {
+      // Otherwise it would show only after the devices have found each other.
+      this.webrtc();
+    } catch (error) {
+      this.failFrom(session, error);
+      return;
+    }
     void this.scanFacing(session, input.cameraId).catch((error: unknown) =>
       whileOpen(() => this.failFrom(session, error))
     );

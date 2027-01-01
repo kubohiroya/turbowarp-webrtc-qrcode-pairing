@@ -3,7 +3,7 @@
 // Description: Exchanges WebRTC offers and answers by carrying them optically as QR codes.
 // By: Hiroya Kubo
 // License: MPL-2.0
-// Version: 0.10.0
+// Version: 0.11.0
 // Package: @kubohiroya/turbowarp-webrtc-qrcode-pairing
 // Repository: https://github.com/kubohiroya/turbowarp-webrtc-qrcode-pairing
 // Unsandboxed: required
@@ -17,7 +17,7 @@ try {
 // Description: Exchanges WebRTC offers and answers by carrying them optically as QR codes.
 // By: Hiroya Kubo
 // License: MPL-2.0
-// Version: 0.10.0
+// Version: 0.11.0
 // Package: @kubohiroya/turbowarp-webrtc-qrcode-pairing
 // Repository: https://github.com/kubohiroya/turbowarp-webrtc-qrcode-pairing
 
@@ -756,6 +756,13 @@ var QrPairingError = class extends Error {
 		this.code = code;
 	}
 };
+/**
+* For an extension that this one works with. TurboWarp saves and loads only the extensions of which a project uses
+* a block, so one that was there while the project was made may be gone when it is opened again.
+*/
+function notInProject(name, example = "") {
+	return `${name} is not loaded. TurboWarp loads an extension with a project only if the project uses one of its blocks: add ${name} and leave one of its blocks in a script${example && `, for example ${example}`}.`;
+}
 //#endregion
 //#region src/qr/message.ts
 /**
@@ -3856,6 +3863,27 @@ function parseStatus(text, pages) {
 //#region src/facing/handshake.ts
 /** The same while the user is still placing the devices, where the screen has to tell what is true now. */
 var BLINK_MS = 1200;
+/** The same few are shown in turn while aligning. */
+var STATUSES_KEPT = 16;
+/**
+* The limits for a status, and how many bytes surely fit in one code at each. Making a code takes the longer the higher
+* its limit is, whatever its length: at 20 it holds up the page for a tenth of a second on a slow device, and with it
+* the camera.
+*/
+var STATUS_LIMITS = [
+	{
+		maxVersion: 6,
+		bytes: 100
+	},
+	{
+		maxVersion: 10,
+		bytes: 200
+	},
+	{
+		maxVersion: 20,
+		bytes: 650
+	}
+];
 /**
 * Two equal devices facing each other. Each shows one code at a time and reads the other's.
 * Each tells the other which codes it has read, and shows only those the other has not, as with the blocks.
@@ -3889,6 +3917,7 @@ var FaceHandshake = class {
 		this.probes = 0;
 		this.seenAt = 0;
 		this.lastText = "";
+		this.statuses = /* @__PURE__ */ new Map();
 		this.stopped = false;
 		this.options = options;
 		this.id = id;
@@ -4186,20 +4215,10 @@ var FaceHandshake = class {
 		}, this.options.page);
 		if (text === this.lastText) return;
 		this.lastText = text;
-		const [status] = createStructuredAppend(text, {
-			level: "M",
-			maxVersion: FINENESS.at(-1)?.version ?? 40
-		});
-		if (!status) return;
-		this.options.show({
-			svg: status.toSvg(),
-			read: {
-				bytes: status.bytes,
-				sequenceIndex: -1,
-				sequenceSize: -1,
-				sequenceId: ""
-			}
-		});
+		const shown = this.statuses.get(text) ?? drawStatus(text);
+		if (this.statuses.size >= STATUSES_KEPT) this.statuses.clear();
+		this.statuses.set(text, shown);
+		this.options.show(shown);
 	}
 	setPhase(phase) {
 		if (this.phase === phase) return;
@@ -4211,6 +4230,26 @@ var FaceHandshake = class {
 		if (!this.stopped && round === this.round) this.options.onError(error);
 	}
 };
+function drawStatus(text) {
+	const { length } = new TextEncoder().encode(text);
+	const [status, more] = createStructuredAppend(text, {
+		level: "M",
+		maxVersion: STATUS_LIMITS.find(({ bytes }) => length <= bytes)?.maxVersion ?? 40
+	});
+	if (!status || more) throw new Error("The status does not fit in one code.");
+	const read = {
+		bytes: status.bytes,
+		sequenceIndex: -1,
+		sequenceSize: -1,
+		sequenceId: ""
+	};
+	return {
+		svg: status.toSvg(),
+		read
+	};
+}
+//#endregion
+//#region src/facing/pairing.ts
 /** Joins the handshake of two devices facing each other to WebRTC. It knows neither the camera nor the screen. */
 var FacingPairing = class {
 	constructor(options) {
@@ -4228,7 +4267,7 @@ var FacingPairing = class {
 			acceptOffer: (code) => this.link((webrtc, peer) => webrtc.acceptOffer(peer, code)),
 			acceptAnswer: async (code) => this.options.webrtc().acceptAnswer(this.peer, code),
 			show: ({ svg }) => {
-				this.svg = svg.replace("<svg ", `<svg width="360" height="360" `);
+				this.svg = inOneSize(svg);
 				options.onShow(this.svg);
 			},
 			onSight: () => {
@@ -4301,6 +4340,15 @@ var FacingPairing = class {
 		return code;
 	}
 };
+/**
+* The renderer of Scratch draws a picture with `width` and `height` wrongly, so the drawing itself is scaled.
+* Without that, every code would have as many units as it has modules.
+*/
+function inOneSize(svg) {
+	const modules = Number(/ viewBox="0 0 (\d+) /u.exec(svg)?.[1]);
+	if (!modules) return svg;
+	return svg.replace(/viewBox="[^"]*"/u, `viewBox="0 0 360 360"`).replace(">", `><g transform="scale(${360 / modules})">`).replace("</svg>", "</g></svg>");
+}
 /** The addresses in one text, separated by spaces. Undefined if one of them is none, or too long for a QR code. */
 function parseAddresses(text) {
 	const addresses = text.split(/\s+/u).filter(Boolean);
@@ -4487,14 +4535,15 @@ var CameraQrScanner = class {
 	}
 	decoder() {
 		const candidate = this.runtime[QR_DECODER_KEY];
-		if (!isRecord(candidate) || typeof candidate.readFrame !== "function") throw new QrPairingError("qr-decoder-missing", "Scanning pairing QR codes requires @kubohiroya/turbowarp-zxing 0.11.0 or later.");
+		if (!isRecord(candidate)) throw new QrPairingError("qr-decoder-missing", notInProject("TurboWarp-ZXing", "`last QR text`"));
+		if (typeof candidate.readFrame !== "function") throw new QrPairingError("qr-decoder-missing", "Scanning pairing QR codes requires @kubohiroya/turbowarp-zxing 0.11.0 or later.");
 		const version = candidate.capabilityVersion;
 		if (typeof version !== "number" || version < 2) throw new QrPairingError("qr-decoder-missing", "Scanning pairing QR codes requires @kubohiroya/turbowarp-zxing 0.11.0 or later, which reads Structured Append codes.");
 		return candidate;
 	}
 	cameraSource() {
 		const candidate = this.runtime[CAMERA_SOURCE_KEY];
-		if (!isRecord(candidate) || typeof candidate.acquireCamera !== "function") throw new QrPairingError("camera-unavailable", "Scanning pairing QR codes requires @kubohiroya/turbowarp-camera-source.");
+		if (!isRecord(candidate) || typeof candidate.acquireCamera !== "function") throw new QrPairingError("camera-unavailable", notInProject("TurboWarp-Camera-Source"));
 		return candidate;
 	}
 };
@@ -4519,7 +4568,7 @@ var requiredMethods = [
 ];
 function requireWebRtcPairingPort(runtime) {
 	const candidate = runtime[WEBRTC_CAPABILITY_KEY];
-	if (typeof candidate !== "object" || candidate === null) throw new QrPairingError("webrtc-capability-missing", "TurboWarp WebRTC is not loaded.");
+	if (typeof candidate !== "object" || candidate === null) throw new QrPairingError("webrtc-capability-missing", notInProject("TurboWarp-WebRTC"));
 	const record = candidate;
 	for (const method of requiredMethods) if (typeof record[method] !== "function") throw new QrPairingError("webrtc-capability-missing", `TurboWarp WebRTC runtime capability v3 is required.`);
 	try {
@@ -4679,6 +4728,12 @@ var PairingController = class {
 		session.timeoutMilliseconds = 3e4;
 		this.sessions.set(sessionKey, session);
 		this.scheduleTick(session);
+		try {
+			this.webrtc();
+		} catch (error) {
+			this.failFrom(session, error);
+			return;
+		}
 		this.scanFacing(session, input.cameraId).catch((error) => whileOpen(() => this.failFrom(session, error)));
 	}
 	/**

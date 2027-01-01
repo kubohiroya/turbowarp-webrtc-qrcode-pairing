@@ -2,13 +2,10 @@ import type {QrRead} from '../ports/qr-scan.js';
 import type {WebRtcPairingPort} from '../ports/webrtc.js';
 import type {PairingCodes} from '../qr/courier.js';
 import {FaceHandshake, type Role} from './handshake.js';
-import {PEERS} from './protocol.js';
+import {FACING_CODE_SIDE, PEERS} from './protocol.js';
 
 /** How often the handshake looks at the time, and the camera is read. */
 export const FACING_INTERVAL_MS = 50;
-
-/** The side of every code on the sprite. Without it, the size would follow the number of its modules. */
-export const FACING_CODE_SIDE = 360;
 
 /**
  * Between two devices that were started and are not over yet.
@@ -57,10 +54,7 @@ export class FacingPairing {
       acceptOffer: (code) => this.link((webrtc, peer) => webrtc.acceptOffer(peer, code)),
       acceptAnswer: async (code) => this.options.webrtc().acceptAnswer(this.peer, code),
       show: ({svg}) => {
-        this.svg = svg.replace(
-          '<svg ',
-          `<svg width="${FACING_CODE_SIDE}" height="${FACING_CODE_SIDE}" `
-        );
+        this.svg = inOneSize(svg);
         options.onShow(this.svg);
       },
       onSight: () => {
@@ -136,6 +130,19 @@ export class FacingPairing {
     this.isLinked = true;
     return code;
   }
+}
+
+/**
+ * The renderer of Scratch draws a picture with `width` and `height` wrongly, so the drawing itself is scaled.
+ * Without that, every code would have as many units as it has modules.
+ */
+function inOneSize(svg: string): string {
+  const modules = Number(/ viewBox="0 0 (\d+) /u.exec(svg)?.[1]);
+  if (!modules) return svg;
+  return svg
+    .replace(/viewBox="[^"]*"/u, `viewBox="0 0 ${FACING_CODE_SIDE} ${FACING_CODE_SIDE}"`)
+    .replace('>', `><g transform="scale(${FACING_CODE_SIDE / modules})">`)
+    .replace('</svg>', '</g></svg>');
 }
 
 /** The addresses in one text, separated by spaces. Undefined if one of them is none, or too long for a QR code. */
