@@ -427,6 +427,86 @@
           "defaultValue": ""
         }
       }
+    },
+    {
+      "opcode": "startFacingPairing",
+      "blockType": "COMMAND",
+      "text": "start facing pairing [SESSION] at address [URL] with camera [CAMERA_ID]",
+      "description": "Connects two devices whose screens and cameras face each other. Both run this block. They look for each other, agree who starts, choose how fine the QR codes may be, and exchange the codes by themselves, each telling the other which codes it has read. While nobody is in sight the QR code is the address followed by the number of this device, so any camera app can open it. More addresses, separated by spaces, are those at which the other device may be. A session of the same name is replaced.",
+      "arguments": {
+        "SESSION": {
+          "type": "STRING",
+          "defaultValue": "pairing-1"
+        },
+        "URL": {
+          "type": "STRING",
+          "defaultValue": "https://example.com/"
+        },
+        "CAMERA_ID": {
+          "type": "STRING",
+          "defaultValue": "default"
+        }
+      }
+    },
+    {
+      "opcode": "showFacingQr",
+      "blockType": "COMMAND",
+      "text": "show facing QR of [SESSION] on this sprite",
+      "description": "Shows on this sprite whatever QR code the other device needs next, and keeps it up to date until the pairing is over. Every code is as large as the others: 360 units wide at size 100%.",
+      "arguments": {
+        "SESSION": {
+          "type": "STRING",
+          "defaultValue": "pairing-1"
+        }
+      }
+    },
+    {
+      "opcode": "facingState",
+      "blockType": "REPORTER",
+      "text": "facing state of [SESSION]",
+      "description": "How far two devices facing each other are: searching, seen (this one sees the other), facing (both see each other), ready (about to start), exchanging, connecting, connected, or lost (they have to find each other again). Afterwards also failed, cancelled, or expired. Empty without such a session.",
+      "arguments": {
+        "SESSION": {
+          "type": "STRING",
+          "defaultValue": "pairing-1"
+        }
+      }
+    },
+    {
+      "opcode": "facingSeenCount",
+      "blockType": "REPORTER",
+      "text": "facing codes seen of [SESSION]",
+      "description": "How many times the camera has read a code of the other device. It rises as long as that one is in sight.",
+      "arguments": {
+        "SESSION": {
+          "type": "STRING",
+          "defaultValue": "pairing-1"
+        }
+      }
+    },
+    {
+      "opcode": "startFacingExchange",
+      "blockType": "COMMAND",
+      "text": "start facing exchange of [SESSION] now",
+      "description": "Starts without waiting for the second in which the devices have to see each other. Does nothing unless they do.",
+      "arguments": {
+        "SESSION": {
+          "type": "STRING",
+          "defaultValue": "pairing-1"
+        }
+      }
+    },
+    {
+      "opcode": "endFacingPairing",
+      "blockType": "COMMAND",
+      "text": "end facing pairing [SESSION]",
+      "description": "Ends looking for the other device and the exchange, and releases the camera and the sprite. An established connection stays up.",
+      "arguments": {
+        "SESSION": {
+          "type": "STRING",
+          "defaultValue": "pairing-1"
+        }
+      }
     }
   ]
 }

@@ -626,6 +626,76 @@ var block_definitions_default = {
 					"defaultValue": ""
 				}
 			}
+		},
+		{
+			"opcode": "startFacingPairing",
+			"blockType": "COMMAND",
+			"text": "start facing pairing [SESSION] at address [URL] with camera [CAMERA_ID]",
+			"description": "Connects two devices whose screens and cameras face each other. Both run this block. They look for each other, agree who starts, choose how fine the QR codes may be, and exchange the codes by themselves, each telling the other which codes it has read. While nobody is in sight the QR code is the address followed by the number of this device, so any camera app can open it. More addresses, separated by spaces, are those at which the other device may be. A session of the same name is replaced.",
+			"arguments": {
+				"SESSION": {
+					"type": "STRING",
+					"defaultValue": "pairing-1"
+				},
+				"URL": {
+					"type": "STRING",
+					"defaultValue": "https://example.com/"
+				},
+				"CAMERA_ID": {
+					"type": "STRING",
+					"defaultValue": "default"
+				}
+			}
+		},
+		{
+			"opcode": "showFacingQr",
+			"blockType": "COMMAND",
+			"text": "show facing QR of [SESSION] on this sprite",
+			"description": "Shows on this sprite whatever QR code the other device needs next, and keeps it up to date until the pairing is over. Every code is as large as the others: 360 units wide at size 100%.",
+			"arguments": { "SESSION": {
+				"type": "STRING",
+				"defaultValue": "pairing-1"
+			} }
+		},
+		{
+			"opcode": "facingState",
+			"blockType": "REPORTER",
+			"text": "facing state of [SESSION]",
+			"description": "How far two devices facing each other are: searching, seen (this one sees the other), facing (both see each other), ready (about to start), exchanging, connecting, connected, or lost (they have to find each other again). Afterwards also failed, cancelled, or expired. Empty without such a session.",
+			"arguments": { "SESSION": {
+				"type": "STRING",
+				"defaultValue": "pairing-1"
+			} }
+		},
+		{
+			"opcode": "facingSeenCount",
+			"blockType": "REPORTER",
+			"text": "facing codes seen of [SESSION]",
+			"description": "How many times the camera has read a code of the other device. It rises as long as that one is in sight.",
+			"arguments": { "SESSION": {
+				"type": "STRING",
+				"defaultValue": "pairing-1"
+			} }
+		},
+		{
+			"opcode": "startFacingExchange",
+			"blockType": "COMMAND",
+			"text": "start facing exchange of [SESSION] now",
+			"description": "Starts without waiting for the second in which the devices have to see each other. Does nothing unless they do.",
+			"arguments": { "SESSION": {
+				"type": "STRING",
+				"defaultValue": "pairing-1"
+			} }
+		},
+		{
+			"opcode": "endFacingPairing",
+			"blockType": "COMMAND",
+			"text": "end facing pairing [SESSION]",
+			"description": "Ends looking for the other device and the exchange, and releases the camera and the sprite. An established connection stays up.",
+			"arguments": { "SESSION": {
+				"type": "STRING",
+				"defaultValue": "pairing-1"
+			} }
 		}
 	]
 };
@@ -3595,6 +3665,656 @@ function requireArgument(value, label) {
 	}
 }
 //#endregion
+//#region src/facing/collect.ts
+/**
+* Collects the codes of the one message this device is waiting for. Codes of
+* anything else in view — another pair's screen, an older attempt — are
+* dropped, and collecting starts again.
+*/
+var MessageCollector = class {
+	constructor(kind, replyTo = "") {
+		this.assembler = new PairingAssembler();
+		this.kind = kind;
+		this.replyTo = replyTo;
+	}
+	get progress() {
+		return {
+			received: this.assembler.receivedCount(),
+			required: this.assembler.requiredCount(),
+			missing: this.assembler.missingParts()
+		};
+	}
+	/** Whether the codes so far already tell that this is the message waited for. */
+	get verified() {
+		return this.assembler.header() !== void 0;
+	}
+	/** Returns the message once every code of it has been read. */
+	add(read) {
+		const single = read.sequenceSize < 2;
+		if (single && !this.assembler.takes(read.bytes)) return void 0;
+		const part = {
+			bytes: read.bytes,
+			index: single ? 0 : read.sequenceIndex,
+			count: single ? 1 : read.sequenceSize,
+			parity: single ? 0 : Number(read.sequenceId)
+		};
+		try {
+			if (!this.belongs(part)) {
+				this.assembler.clear();
+				this.assembler.add(part);
+			}
+			const header = this.assembler.header();
+			if (header && (header.kind !== this.kind || header.replyTo !== this.replyTo)) {
+				this.assembler.clear();
+				return;
+			}
+			if (!this.assembler.isComplete()) return void 0;
+			return this.assembler.assemble();
+		} catch {
+			this.assembler.clear();
+			return;
+		}
+	}
+	belongs(part) {
+		try {
+			return this.assembler.add(part).result !== "foreign";
+		} catch {
+			return false;
+		}
+	}
+};
+/** Names the message a code is of, whatever the size of its codes. Undefined if it is of none. */
+function messageOf$1(read) {
+	try {
+		return readPiece(read.bytes).tag;
+	} catch {
+		return;
+	}
+}
+//#endregion
+//#region src/facing/protocol.ts
+/**
+* What two devices facing each other show, each with its camera on the screen of the other.
+* The pairing codes between them are those of `qr/`.
+*/
+/**
+* A device that sees another one shows this, its own number, the number of the other one, and how far it is:
+* 1 sees the other, 2 wants to start, 3 has started. After the 3 comes, as soon as a code of
+* the connection was read, which of them were (see `MARKS_EACH`). The other one then shows only what is missing.
+*/
+var FACING = "TWAH";
+/** What the devices call themselves in the pairing codes: the one that shows its codes first, and the other. */
+var PEERS = {
+	show: "one",
+	read: "two"
+};
+/**
+* Face to face, without news of another code read for this long, all codes go round again. What the
+* other device told may have been about an earlier message, or it may have dropped what it read.
+*/
+var STALL_MS = 3e3;
+/**
+* How fine the codes of a connection may be, from the coarsest. The finer they are, the fewer it takes.
+* While the devices are being placed, each shows its status now and then as fine as this, filled up to
+* `length` characters, and tells which is the finest of the other device that it has read. So what the
+* cameras and screens can do at this distance shows by itself. Level L makes up for its weaker
+* correction with fewer codes; one that is not read simply stays in view.
+*/
+var FINENESS = [
+	{
+		version: 10,
+		level: "M",
+		length: 0
+	},
+	{
+		version: 16,
+		level: "L",
+		length: 430
+	},
+	{
+		version: 20,
+		level: "L",
+		length: 645
+	}
+];
+//#endregion
+//#region src/facing/status.ts
+/**
+* How far a device is with the one it names: does not see it, sees it, asks it to start, has started.
+*/
+var SIGHT = {
+	none: 0,
+	sees: 1,
+	ready: 2,
+	started: 3
+};
+var ID = /^[1-9][0-9]{5}$/u;
+var WORD = new RegExp(`^${FACING}([1-9][0-9]{5})([1-9][0-9]{5})(?:([12])([0-${FINENESS.length - 1}])x*|3([^]{0,3}))$`, "u");
+function pack(read) {
+	let packed = "";
+	for (let start = 0; start < read.length; start += 7) {
+		const value = Array.from({ length: 7 }).reduce((bits, _, offset) => bits * 2 + Number(read[start + offset] ?? false), 0);
+		packed += String.fromCharCode(value);
+	}
+	return packed;
+}
+function unpack(packed) {
+	return [...packed].flatMap((character) => {
+		const value = character.charCodeAt(0);
+		return [
+			64,
+			32,
+			16,
+			8,
+			4,
+			2,
+			1
+		].map((bit) => (value & bit) !== 0);
+	});
+}
+function newFaceId() {
+	const [random = 0] = crypto.getRandomValues(/* @__PURE__ */ new Uint32Array(1));
+	return String(1e5 + random % 9e5);
+}
+/**
+* Until the other device is known this is the address of the page, so that any camera app can open it.
+* After that it is a short word, which makes a coarser code.
+*/
+function formatStatus(status, page) {
+	if (!status.to || !status.sight) return `${address(page)}#${status.from}`;
+	const word = `${FACING}${status.from}${status.to}${status.sight}`;
+	return status.sight === SIGHT.started ? word + pack(status.read ?? []) : `${word}${status.finest ?? 0}`.padEnd(FINENESS[status.fineness ?? 0]?.length ?? 0, "x");
+}
+/** The same for every way of writing the address of the page. */
+function address(page) {
+	const { origin, pathname } = new URL(page);
+	return origin + pathname.replace(/index\.html$/u, "");
+}
+function parseStatus(text, pages) {
+	const [, from, to, sight, finest, read] = WORD.exec(text) ?? [];
+	if (from && to) {
+		if (read && [...read].some((character) => character > "")) return void 0;
+		return {
+			from,
+			to,
+			sight: sight ? Number(sight) : SIGHT.started,
+			...read ? { read: unpack(read) } : {},
+			...sight ? {
+				finest: Number(finest),
+				fineness: FINENESS.filter(({ length }) => text.length >= length).length - 1
+			} : {}
+		};
+	}
+	const [place = "", id = "", more] = text.split("#");
+	return more === void 0 && ID.test(id) && pages.some((page) => address(page) === place) ? {
+		from: id,
+		to: "",
+		sight: SIGHT.none
+	} : void 0;
+}
+//#endregion
+//#region src/facing/handshake.ts
+/** The same while the user is still placing the devices, where the screen has to tell what is true now. */
+var BLINK_MS = 1200;
+/**
+* Two equal devices facing each other. Each shows one code at a time and reads the other's.
+* Each tells the other which codes it has read, and shows only those the other has not, as with the blocks.
+*/
+var FaceHandshake = class {
+	constructor(options, id = newFaceId()) {
+		this.phase = "aligning";
+		this.peer = "";
+		this.lost = false;
+		this.sees = false;
+		this.isSeen = false;
+		this.ready = false;
+		this.since = 0;
+		this.replyTo = "";
+		this.read = 0;
+		this.reading = "";
+		this.taken = "";
+		this.startedAt = 0;
+		this.calling = false;
+		this.round = 0;
+		this.last = -1;
+		this.turnedAt = 0;
+		this.marks = [];
+		this.theirMarks = [];
+		this.theirMarksAt = 0;
+		this.told = "";
+		this.answered = false;
+		this.finest = 0;
+		this.theirFinest = 0;
+		this.known = "";
+		this.probes = 0;
+		this.seenAt = 0;
+		this.lastText = "";
+		this.stopped = false;
+		this.options = options;
+		this.id = id;
+		this.now = options.now ?? (() => performance.now());
+		this.display();
+	}
+	/** Which codes of the other device were read. Empty before the first. */
+	get readMarks() {
+		return this.marks;
+	}
+	/** Both devices come to the same answer without asking each other. */
+	get role() {
+		return this.id > this.peer ? "show" : "read";
+	}
+	/** The user need not wait. One of the two devices is enough. */
+	request() {
+		if (this.stopped || this.phase !== "aligning" || !this.isSeen || this.ready) return;
+		this.ready = true;
+		this.options.onChange();
+		this.display();
+	}
+	stop() {
+		this.stopped = true;
+	}
+	/** To be called about ten times a second. */
+	tick() {
+		if (this.stopped) return;
+		if (this.phase === "aligning") {
+			if (this.sees && this.now() - this.seenAt > BLINK_MS) this.forget();
+			else if (this.sees && this.now() - this.turnedAt >= 200) {
+				this.probes += 1;
+				this.turnedAt = this.now();
+				this.display();
+			}
+			return;
+		}
+		if (this.phase === "exchanging" && this.now() - this.seenAt > 3e4) this.lose();
+		else if (this.now() - this.turnedAt >= 350) this.turn();
+	}
+	async see(code) {
+		if (this.stopped) return;
+		const status = code.sequenceSize < 2 ? parseStatus(new TextDecoder().decode(code.bytes), [this.options.page, ...this.options.otherPages ?? []]) : void 0;
+		if (status) {
+			if (status.from === this.id) return;
+			this.options.onSight?.();
+			this.hear(status);
+			return;
+		}
+		if (code.sequenceSize > 1) this.options.onSight?.();
+		const name = messageOf$1(code);
+		if (name === void 0) return;
+		if (this.taken && name === this.taken) {
+			this.seenAt = this.now();
+			return;
+		}
+		const { collectors } = this;
+		if (!collectors || this.phase === "aligning" && !this.ready) return;
+		const collector = collectors.get(name) ?? this.newCollector();
+		collectors.set(name, collector);
+		const message = collector.add(code);
+		const { received, required } = collector.progress;
+		if (!message && !received) {
+			collectors.delete(name);
+			if (name === this.reading) {
+				this.reading = "";
+				this.read = 0;
+				this.marks = [];
+				this.display();
+			}
+		}
+		if (!message && (!received || collectors.size > 1 && !collector.verified)) return;
+		this.look(SIGHT.started);
+		this.reading = name;
+		const { missing } = collector.progress;
+		this.marks = Array.from({ length: required }, (_, index) => message !== void 0 || !missing.includes(index));
+		if (this.role === "show" && !this.answered && collector.verified) {
+			this.answered = true;
+			this.turn();
+		}
+		if (received !== this.read) {
+			this.read = received;
+			this.options.onRead(received, required, message !== void 0);
+		}
+		if (message) {
+			this.collectors = void 0;
+			this.taken = name;
+		}
+		this.display();
+		if (message) this.take(message.payload, message.header.messageId, message.header.sessionId);
+	}
+	hear(status) {
+		const mine = status.to === this.id;
+		if (this.phase === "aligning") {
+			if (status.to && !mine) return;
+			if (!this.peer) {
+				this.peer = status.from;
+				if (this.known !== this.peer || this.now() - this.seenAt > 6e3) this.finest = this.theirFinest = 0;
+				this.known = this.peer;
+				this.collect();
+			}
+		}
+		if (status.from === this.peer) {
+			if (mine && this.phase === "aligning") {
+				this.finest = Math.max(this.finest, status.fineness ?? 0);
+				this.theirFinest = Math.max(this.theirFinest, status.finest ?? 0);
+			}
+			this.look(mine ? status.sight : SIGHT.none, !status.read?.length);
+			if (mine) this.hearMarks(status.read ?? []);
+		} else if (this.phase === "exchanging" && !status.to && this.now() - this.seenAt > 6e3) this.lose();
+	}
+	/** The other device tells which of the own codes it has read. */
+	hearMarks(marks) {
+		if (this.phase !== "exchanging" || !this.codes) return;
+		if (String(marks) !== this.told) {
+			this.told = String(marks);
+			this.theirMarks = marks;
+			this.theirMarksAt = this.now();
+			if (!marks.length) {
+				const { maxVersion, errorCorrectionLevel: level } = this.detail;
+				this.present(resplit(this.codes, level, maxVersion));
+				return;
+			}
+		}
+		if (this.current !== void 0 && !this.stalled && this.isRead(this.current)) this.turn();
+	}
+	/** The other device has not told of anything new for too long. */
+	get stalled() {
+		return this.now() - this.theirMarksAt > STALL_MS;
+	}
+	isRead(index) {
+		const count = this.codes?.symbols.length ?? 0;
+		return this.theirMarks.length === Math.ceil(count / 7) * 7 && this.theirMarks[index] === true;
+	}
+	/** The other device is in sight, and tells how well it sees this one. */
+	look(theirs, fresh = false) {
+		this.seenAt = this.now();
+		if (this.phase !== "aligning") {
+			if (theirs < SIGHT.ready && !this.mayCall) this.lose();
+			else if (theirs !== SIGHT.ready) this.call(theirs < SIGHT.ready);
+			return;
+		}
+		if (theirs === SIGHT.ready || theirs === SIGHT.started && (this.ready || fresh)) {
+			this.start();
+			return;
+		}
+		const isSeen = theirs === SIGHT.sees;
+		if (isSeen && !this.isSeen) this.since = this.now();
+		if (!isSeen) this.ready = false;
+		const changed = !this.sees || isSeen !== this.isSeen;
+		this.sees = true;
+		this.isSeen = isSeen;
+		if (changed) this.options.onChange();
+		if (isSeen && this.now() - this.since >= 1e3) this.request();
+		this.display();
+	}
+	/** Just started, and nothing has passed between the two that the other device could have dropped. */
+	get mayCall() {
+		return this.phase === "exchanging" && this.now() - this.startedAt < 6e3 && !this.marks.length && !this.told && !this.taken;
+	}
+	call(calling) {
+		if (this.calling === calling) return;
+		this.calling = calling;
+		this.theirMarksAt = this.now();
+		this.display();
+	}
+	/** Out of sight while being placed. Another device may be meant now. */
+	forget() {
+		this.sees = this.isSeen = this.ready = false;
+		this.peer = "";
+		this.collectors = void 0;
+		this.options.onChange();
+		this.display();
+	}
+	lose() {
+		this.lost = true;
+		this.phase = "aligning";
+		this.round += 1;
+		this.codes = void 0;
+		this.taken = this.reading = this.told = "";
+		this.read = 0;
+		this.current = void 0;
+		this.marks = this.theirMarks = [];
+		this.answered = this.calling = false;
+		this.forget();
+	}
+	start() {
+		this.sees = this.isSeen = this.ready = false;
+		this.startedAt = this.now();
+		this.setPhase("exchanging");
+		if (this.role === "show") {
+			const { round } = this;
+			this.options.createOffer().then((payload) => this.send(payload, round)).catch((error) => this.fail(error, round));
+		}
+		this.display();
+	}
+	take(payload, messageId, sessionId) {
+		const { round } = this;
+		const taken = this.role === "show" ? this.options.acceptAnswer(payload) : this.options.acceptOffer(payload).then((answer) => this.send(answer, round, {
+			replyTo: messageId,
+			sessionId
+		}));
+		if (this.role === "show") this.setPhase("connecting");
+		taken.catch((error) => this.fail(error, round));
+	}
+	async send(payload, round, reply = {}) {
+		if (this.stopped || round !== this.round) return;
+		const codes = await createPairingCodes(payload, {
+			kind: this.role === "show" ? "offer" : "answer",
+			senderPeerId: this.role === "show" ? PEERS.show : PEERS.read,
+			targetPeerId: this.role === "show" ? PEERS.read : PEERS.show,
+			...this.detail,
+			...reply
+		});
+		if (this.stopped || round !== this.round) return;
+		if (this.role === "show") this.collect(codes.messageId);
+		this.present(codes);
+	}
+	get detail() {
+		const { version, level } = FINENESS[this.theirFinest] ?? FINENESS[0];
+		return this.options.maxVersion ? {
+			maxVersion: this.options.maxVersion,
+			errorCorrectionLevel: "M"
+		} : {
+			maxVersion: version,
+			errorCorrectionLevel: level
+		};
+	}
+	present(codes) {
+		this.codes = codes;
+		this.last = -1;
+		this.theirMarks = [];
+		this.theirMarksAt = this.now();
+		this.options.onCodes(codes);
+		this.turn();
+	}
+	/** What was not read of the message, in codes one step coarser, as this fineness is not read well enough. */
+	coarsen(codes) {
+		const read = codes.symbols.map((_, index) => this.isRead(index));
+		this.theirFinest -= 1;
+		const { maxVersion, errorCorrectionLevel: level } = this.detail;
+		this.present(resplit(codes, level, maxVersion, read));
+	}
+	collect(replyTo = "") {
+		this.replyTo = replyTo;
+		this.collectors = this.role === "show" && !replyTo ? void 0 : /* @__PURE__ */ new Map();
+	}
+	newCollector() {
+		return new MessageCollector(this.role === "show" ? "answer" : "offer", this.replyTo);
+	}
+	/** On to the next code that the other device has not read. */
+	turn() {
+		const { codes } = this;
+		if (!codes || this.calling || this.phase !== "exchanging") return;
+		if (this.now() - this.theirMarksAt > 1e3 && !this.answered && !this.options.maxVersion && this.theirFinest && codes.symbols.some((_, index) => !this.isRead(index))) return this.coarsen(codes);
+		this.current = this.stalled && this.current !== void 0 && this.marks.includes(true) ? void 0 : this.next(codes.symbols.length);
+		if (this.current !== void 0) this.last = this.current;
+		this.turnedAt = this.now();
+		this.display();
+	}
+	next(count) {
+		if (this.answered) return void 0;
+		for (let step = 1; step <= count; step += 1) {
+			const index = (this.last + step) % count;
+			if (this.stalled || !this.isRead(index)) return index;
+		}
+	}
+	display() {
+		const symbols = this.codes?.symbols ?? [];
+		const { current } = this;
+		const symbol = this.phase === "exchanging" && !this.calling && current !== void 0 ? symbols[current] : void 0;
+		if (symbol && current !== void 0) {
+			this.lastText = "";
+			const many = symbols.length > 1;
+			this.options.show({
+				svg: this.codes?.svgs[current] ?? "",
+				read: {
+					bytes: symbol.bytes,
+					sequenceIndex: many ? symbol.index : -1,
+					sequenceSize: many ? symbol.count : -1,
+					sequenceId: many ? String(symbol.parity) : ""
+				}
+			});
+			return;
+		}
+		const sight = this.phase !== "aligning" ? SIGHT.started : this.ready ? SIGHT.ready : this.sees ? SIGHT.sees : SIGHT.none;
+		const finer = FINENESS.map((_, index) => index).slice(1).filter((index) => index > this.theirFinest).reverse();
+		const fineness = this.probes % 2 && !this.options.maxVersion ? finer[(this.probes - 1) / 2 % finer.length] : void 0;
+		const text = formatStatus({
+			from: this.id,
+			to: this.peer,
+			sight,
+			read: this.marks,
+			finest: this.finest,
+			...fineness ? { fineness } : {}
+		}, this.options.page);
+		if (text === this.lastText) return;
+		this.lastText = text;
+		const [status] = createStructuredAppend(text, {
+			level: "M",
+			maxVersion: FINENESS.at(-1)?.version ?? 40
+		});
+		if (!status) return;
+		this.options.show({
+			svg: status.toSvg(),
+			read: {
+				bytes: status.bytes,
+				sequenceIndex: -1,
+				sequenceSize: -1,
+				sequenceId: ""
+			}
+		});
+	}
+	setPhase(phase) {
+		if (this.phase === phase) return;
+		this.phase = phase;
+		this.lost = false;
+		this.options.onChange();
+	}
+	fail(error, round) {
+		if (!this.stopped && round === this.round) this.options.onError(error);
+	}
+};
+/** Joins the handshake of two devices facing each other to WebRTC. It knows neither the camera nor the screen. */
+var FacingPairing = class {
+	constructor(options) {
+		this.seenCount = 0;
+		this.svg = "";
+		this.peer = "";
+		this.isLinked = false;
+		this.options = options;
+		const [page = "", ...otherPages] = options.addresses;
+		this.handshake = new FaceHandshake({
+			page,
+			otherPages,
+			maxVersion: 0,
+			createOffer: () => this.link((webrtc, peer) => webrtc.createOffer(peer)),
+			acceptOffer: (code) => this.link((webrtc, peer) => webrtc.acceptOffer(peer, code)),
+			acceptAnswer: async (code) => this.options.webrtc().acceptAnswer(this.peer, code),
+			show: ({ svg }) => {
+				this.svg = svg.replace("<svg ", `<svg width="360" height="360" `);
+				options.onShow(this.svg);
+			},
+			onSight: () => {
+				this.seenCount += 1;
+			},
+			onChange: () => options.onChange(),
+			onCodes: (codes) => options.onCodes(codes),
+			onRead: () => options.onChange(),
+			onError: (error) => options.onError(error),
+			now: () => options.now()
+		});
+	}
+	get state() {
+		const { phase, lost, sees, isSeen, ready } = this.handshake;
+		if (phase !== "aligning") return phase;
+		if (ready) return "ready";
+		if (isSeen) return "facing";
+		if (sees) return "seen";
+		return lost ? "lost" : "searching";
+	}
+	/** Who shows its codes first. Settled only once the devices have started. */
+	get role() {
+		return this.handshake.role;
+	}
+	/** What the two devices call themselves, once they have started. */
+	get names() {
+		if (this.handshake.phase === "aligning") return {
+			local: "",
+			remote: ""
+		};
+		return this.role === "show" ? {
+			local: PEERS.show,
+			remote: PEERS.read
+		} : {
+			local: PEERS.read,
+			remote: PEERS.show
+		};
+	}
+	/** Which codes of the other device were read. Empty before the first. */
+	get readMarks() {
+		return this.handshake.readMarks;
+	}
+	request() {
+		this.handshake.request();
+	}
+	tick() {
+		this.handshake.tick();
+	}
+	async see(read) {
+		const position = read.structuredAppend;
+		await this.handshake.see({
+			bytes: read.bytes,
+			sequenceIndex: position?.index ?? -1,
+			sequenceSize: position?.count ?? -1,
+			sequenceId: position ? String(position.parity) : ""
+		});
+	}
+	stop() {
+		this.handshake.stop();
+	}
+	/** Makes the peer anew. One may be left over from before the devices lost sight of each other. */
+	async link(ask) {
+		const webrtc = this.options.webrtc();
+		if (this.peer) webrtc.closePeer(this.peer);
+		const peer = this.names.remote;
+		this.peer = peer;
+		this.isLinked = false;
+		const code = await ask(webrtc, peer);
+		this.isLinked = true;
+		return code;
+	}
+};
+/** The addresses in one text, separated by spaces. Undefined if one of them is none, or too long for a QR code. */
+function parseAddresses(text) {
+	const addresses = text.split(/\s+/u).filter(Boolean);
+	const isUsable = (address) => {
+		try {
+			const { protocol, href } = new URL(address);
+			return /^https?:$/u.test(protocol) && href.length <= 300;
+		} catch {
+			return false;
+		}
+	};
+	return addresses.length && addresses.every(isUsable) ? addresses : void 0;
+}
+//#endregion
 //#region src/pairing/limits.ts
 var MAX_TIMEOUT_SECONDS = 3600;
 //#endregion
@@ -3838,6 +4558,8 @@ var skippableWhileScanning = /* @__PURE__ */ new Set([
 	"length-mismatch"
 ]);
 var idlePhase = "idle";
+/** Between a camera that stopped and the next attempt to read one. */
+var CAMERA_CHANGE_MS = 250;
 /**
 * Drives one QR-carried offer/answer exchange per session key.
 *
@@ -3904,6 +4626,131 @@ var PairingController = class {
 		this.scheduleTick(session);
 	}
 	/**
+	* Both devices call this, and everything up to the connection goes by itself. `address` may hold
+	* several addresses, separated by spaces. A session of the same name is replaced.
+	*/
+	startFacingPairing(input) {
+		this.requireEnabled();
+		const sessionKey = requireSessionKey(input.sessionKey);
+		const addresses = parseAddresses(input.address);
+		if (!addresses) throw new QrPairingError("invalid-argument", "The address must be one or more URLs that start with http:// or https://.");
+		const earlier = this.sessions.get(sessionKey);
+		if (earlier) {
+			this.finish(earlier, "cancelled", "", "");
+			this.releaseDisplay(earlier);
+			this.sessions.delete(sessionKey);
+		}
+		this.requireCapacity();
+		const session = this.createSession({
+			sessionKey,
+			role: "hub",
+			expectedLocalPeerId: "",
+			localPeerId: "",
+			remotePeerId: ""
+		});
+		const whileOpen = (work) => {
+			if (this.sessions.get(sessionKey) !== session || isTerminalPhase(session.phase)) return;
+			try {
+				work();
+			} catch (error) {
+				this.failFrom(session, error);
+			}
+		};
+		session.facing = {
+			pairing: new FacingPairing({
+				addresses,
+				webrtc: () => this.webrtc(),
+				now: () => this.clock.nowMilliseconds(),
+				onShow: (svg) => whileOpen(() => {
+					session.outgoingCurrentIndex = -1;
+					for (const target of session.displayTargets) this.display().show(target, svg);
+				}),
+				onChange: () => whileOpen(() => this.followFacing(session)),
+				onCodes: (codes) => whileOpen(() => {
+					this.attachOutgoing(session, codes);
+					this.followFacing(session);
+				}),
+				onError: (error) => whileOpen(() => this.failFrom(session, error))
+			}),
+			address: input.address,
+			cameraId: input.cameraId
+		};
+		session.phase = "aligning";
+		session.timeoutMilliseconds = 3e4;
+		this.sessions.set(sessionKey, session);
+		this.scheduleTick(session);
+		this.scanFacing(session, input.cameraId).catch((error) => whileOpen(() => this.failFrom(session, error)));
+	}
+	/**
+	* Reads for as long as the pairing lasts. A project that changes to another camera stops the one in use,
+	* so a camera that had been read is asked for again. One that never worked is an error.
+	*/
+	async scanFacing(session, cameraId) {
+		const { epoch } = session;
+		while (!this.isStale(session, epoch)) {
+			const startedAt = this.clock.nowMilliseconds();
+			try {
+				await this.scanFromCamera(session.sessionKey, cameraId);
+				return;
+			} catch (error) {
+				if (!(!(error instanceof QrPairingError) || error.code === "camera-unavailable")) throw error;
+				if (this.clock.nowMilliseconds() - startedAt < CAMERA_CHANGE_MS) throw error instanceof QrPairingError ? error : new QrPairingError("camera-unavailable", messageOf(error), { cause: error });
+			}
+			await new Promise((resolve) => setTimeout(resolve, CAMERA_CHANGE_MS));
+		}
+	}
+	/** Shows on the sprite what the other device needs next, until the display or the pairing is ended. */
+	showFacing(sessionKey, target) {
+		const session = this.requireSession(sessionKey);
+		const facing = requireFacing(session);
+		if (isTerminalPhase(session.phase)) return;
+		session.displayTargets.add(this.display().show(target, facing.pairing.svg));
+	}
+	/** Empty unless the session is one of two devices facing each other. */
+	facingState(sessionKey) {
+		const session = this.sessions.get(sessionKey.trim());
+		if (!session?.facing) return "";
+		return isTerminalPhase(session.phase) ? session.phase : session.facing.pairing.state;
+	}
+	facingSeenCount(sessionKey) {
+		return this.sessions.get(sessionKey.trim())?.facing?.pairing.seenCount ?? 0;
+	}
+	startFacingExchange(sessionKey) {
+		requireFacing(this.requireSession(sessionKey)).pairing.request();
+	}
+	/** Releases the camera and the sprite. An established connection stays up, and the session tells so. */
+	endFacing(sessionKey) {
+		const session = this.sessions.get(requireSessionKey(sessionKey));
+		if (!session) return;
+		requireFacing(session);
+		if (!isTerminalPhase(session.phase)) this.finish(session, "cancelled", "", "");
+		this.releaseDisplay(session);
+	}
+	/** Brings what every session tells in step with the handshake. */
+	followFacing(session) {
+		const pairing = session.facing?.pairing;
+		if (!pairing) return;
+		const { local, remote } = pairing.names;
+		session.localPeerId = local;
+		session.remotePeerId = remote;
+		if (local === "") {
+			session.phase = "aligning";
+			session.exchangeId = "";
+			session.outgoing = void 0;
+			session.outgoingSvgs = [];
+			return;
+		}
+		const isHub = pairing.role === "show";
+		session.role = isHub ? "hub" : "camera";
+		const marks = pairing.readMarks;
+		if (pairing.state === "connecting") session.phase = "connecting";
+		else if (session.outgoing && isHub) session.phase = marks.length > 0 ? "awaiting-answer" : "offer-ready";
+		else if (session.outgoing) session.phase = "answer-ready";
+		else if (isHub) session.phase = "creating-offer";
+		else if (marks.length === 0) session.phase = "awaiting-offer";
+		else session.phase = marks.includes(false) ? "receiving" : "creating-answer";
+	}
+	/**
 	* Accepts one decoded QR code. The codes of a Structured Append sequence may
 	* arrive in any order and any number of times; when the last one arrives,
 	* the message is checked and its pairing code handed to WebRTC once.
@@ -3917,7 +4764,11 @@ var PairingController = class {
 	async ingestQrRead(sessionKey, read) {
 		this.requireEnabled();
 		const session = this.requireSession(sessionKey);
-		return this.inTurn(session, () => this.takeRead(session, read));
+		return this.inTurn(session, async () => {
+			if (!session.facing) return this.takeRead(session, read);
+			this.requireOpen(session);
+			return session.facing.pairing.see(read);
+		});
 	}
 	/**
 	* Accepts a whole pairing message as text, the way it would arrive through
@@ -3926,6 +4777,7 @@ var PairingController = class {
 	async ingestQrText(sessionKey, text) {
 		this.requireEnabled();
 		const session = this.requireSession(sessionKey);
+		requireUnaided(session);
 		return this.inTurn(session, () => this.takeText(session, text));
 	}
 	/** Runs `work` after every read of the session that came before it has finished. */
@@ -4149,7 +5001,8 @@ var PairingController = class {
 				if (session.delivered) return;
 				const read = await scan.scanOnce({
 					cameraId: camera,
-					signal: abort.signal
+					signal: abort.signal,
+					...session.facing ? { intervalMilliseconds: 50 } : {}
 				});
 				if (this.isStale(session, epoch)) return;
 				try {
@@ -4171,11 +5024,23 @@ var PairingController = class {
 		const session = this.sessions.get(requireSessionKey(sessionKey));
 		if (!session) return;
 		this.finish(session, "cancelled", "", "");
+		this.releaseDisplay(session);
 	}
 	/** Cancels the current exchange and starts a new one with a fresh exchange ID. */
 	async retryPairing(sessionKey) {
 		this.requireEnabled();
 		const session = this.requireSession(sessionKey);
+		if (session.facing) {
+			const { address, cameraId } = session.facing;
+			const targets = [...session.displayTargets];
+			this.startFacingPairing({
+				sessionKey,
+				address,
+				cameraId
+			});
+			for (const target of targets) this.showFacing(sessionKey, target);
+			return;
+		}
 		this.finish(session, "cancelled", "", "");
 		this.resetSession(session);
 		if (session.role === "hub") await this.runOfferExchange(session);
@@ -4196,6 +5061,7 @@ var PairingController = class {
 	*/
 	setFineness(sessionKey, version, level, read = "") {
 		const session = this.requireSession(sessionKey);
+		requireUnaided(session);
 		const maxVersion = requireVersion(version);
 		if (!isLevel(level)) throw new QrPairingError("invalid-argument", "QR error correction must be L, M, Q, or H.");
 		const { outgoing } = session;
@@ -4236,6 +5102,7 @@ var PairingController = class {
 		};
 		const elapsed = this.clock.nowMilliseconds() - session.startedAtMonotonic;
 		const remaining = Math.max(0, session.timeoutMilliseconds - elapsed);
+		const marks = isTerminalPhase(session.phase) ? [] : session.facing?.pairing.readMarks;
 		return {
 			phase: this.enabled ? session.phase : "disabled",
 			role: session.role,
@@ -4245,9 +5112,9 @@ var PairingController = class {
 			remotePeerId: session.remotePeerId,
 			outgoingPartCount: session.outgoingSvgs.length,
 			outgoingCurrentPart: session.outgoingCurrentIndex + 1,
-			receivedParts: session.assembler.receivedCount(),
-			requiredParts: session.assembler.requiredCount(),
-			missingParts: session.assembler.missingParts().map((index) => index + 1),
+			receivedParts: marks?.filter(Boolean).length ?? session.assembler.receivedCount(),
+			requiredParts: marks?.length ?? session.assembler.requiredCount(),
+			missingParts: marks ? marks.flatMap((isRead, index) => isRead ? [] : [index + 1]) : session.assembler.missingParts().map((index) => index + 1),
 			connectionState: session.peerCreated ? this.readConnectionState(session) : "",
 			errorCode: session.errorCode,
 			errorMessage: session.errorMessage,
@@ -4289,6 +5156,7 @@ var PairingController = class {
 				continue;
 			}
 			this.finish(session, "cancelled", "", "");
+			this.releaseDisplay(session);
 		}
 		this.releaseScanner();
 	}
@@ -4430,6 +5298,7 @@ var PairingController = class {
 			displayTargets: /* @__PURE__ */ new Set(),
 			scanAbort: void 0,
 			waiters: [],
+			facing: void 0,
 			readCount: 0,
 			lastRead: "",
 			lastReadDetail: ""
@@ -4466,11 +5335,18 @@ var PairingController = class {
 		session.tickTimer = setTimeout(() => {
 			session.tickTimer = void 0;
 			this.tick(session);
-		}, 250);
+		}, session.facing ? 50 : 250);
 	}
 	tick(session) {
 		if (this.sessions.get(session.sessionKey) !== session) return;
 		if (isTerminalPhase(session.phase)) return;
+		const pairing = session.facing?.pairing;
+		if (pairing) {
+			pairing.tick();
+			if (isTerminalPhase(session.phase)) return;
+			session.peerCreated = pairing.isLinked && session.remotePeerId !== "";
+			if (session.phase !== "connecting") session.startedAtMonotonic = this.clock.nowMilliseconds();
+		}
 		if (this.clock.nowMilliseconds() - session.startedAtMonotonic >= session.timeoutMilliseconds) {
 			this.finish(session, "expired", "timeout", "The pairing exchange timed out.");
 			return;
@@ -4503,12 +5379,15 @@ var PairingController = class {
 		session.errorMessage = errorMessage;
 		this.clearTimer(session);
 		session.scanAbort?.abort();
-		this.releaseDisplay(session);
+		const pairing = session.facing?.pairing;
+		pairing?.stop();
+		if (!pairing) this.releaseDisplay(session);
 		this.dropCodes(session);
 		if (!connected) {
-			if (session.peerCreated) {
+			const peer = pairing ? pairing.peer : session.peerCreated ? session.remotePeerId : "";
+			if (peer) {
 				try {
-					this.webrtc().closePeer(session.remotePeerId);
+					this.webrtc().closePeer(peer);
 				} catch {}
 				session.peerCreated = false;
 			}
@@ -4585,10 +5464,22 @@ var PairingController = class {
 		return session.epoch !== epoch || this.sessions.get(session.sessionKey) !== session;
 	}
 };
+function requireFacing(session) {
+	if (session.facing) return session.facing;
+	throw new QrPairingError("invalid-argument", `Pairing session ${session.sessionKey} was not started as a facing pairing.`);
+}
+/** Devices facing each other do this by themselves. Doing it from outside as well would confuse them. */
+function requireUnaided(session) {
+	if (!session.facing) return;
+	throw new QrPairingError("invalid-argument", `Pairing session ${session.sessionKey} is a facing pairing, which does this by itself.`);
+}
 function requireSessionKey(value) {
 	const key = typeof value === "string" ? value.trim() : "";
 	if (key === "") throw new QrPairingError("invalid-argument", "Pairing session name must not be empty.");
 	return key;
+}
+function messageOf(error) {
+	return error instanceof Error ? error.message : String(error);
 }
 /** The error code a failure carries, for reporting why a code was ignored. */
 function codeOf(error) {
@@ -4654,6 +5545,28 @@ var WebRtcQrCodePairingExtension = class {
 			sessionKey: Scratch.Cast.toString(args.SESSION),
 			expectedLocalPeerId: Scratch.Cast.toString(args.LOCAL_PEER)
 		});
+	}
+	startFacingPairing(args) {
+		this.pairing.startFacingPairing({
+			sessionKey: Scratch.Cast.toString(args.SESSION),
+			address: Scratch.Cast.toString(args.URL),
+			cameraId: Scratch.Cast.toString(args.CAMERA_ID)
+		});
+	}
+	showFacingQr(args, util) {
+		this.pairing.showFacing(Scratch.Cast.toString(args.SESSION), util?.target);
+	}
+	facingState(args) {
+		return this.pairing.facingState(Scratch.Cast.toString(args.SESSION));
+	}
+	facingSeenCount(args) {
+		return this.pairing.facingSeenCount(Scratch.Cast.toString(args.SESSION));
+	}
+	startFacingExchange(args) {
+		this.pairing.startFacingExchange(Scratch.Cast.toString(args.SESSION));
+	}
+	endFacingPairing(args) {
+		this.pairing.endFacing(Scratch.Cast.toString(args.SESSION));
 	}
 	async ingestPairingQrText(args) {
 		await this.pairing.ingestQrText(Scratch.Cast.toString(args.SESSION), Scratch.Cast.toString(args.TEXT));

@@ -11,6 +11,7 @@ import {
   type CreateCodesOptions,
   type PairingCodes
 } from '../qr/courier.js';
+import {FACING_INTERVAL_MS, FacingPairing, parseAddresses} from '../facing/pairing.js';
 import {
   parseMessage,
   requireIdentifier,
@@ -20,6 +21,7 @@ import {
 } from '../qr/message.js';
 import {
   DEFAULT_TIMEOUT_SECONDS,
+  FACING_TIMEOUT_SECONDS,
   MAX_ACTIVE_SESSIONS,
   MAX_TIMEOUT_SECONDS,
   MIN_TIMEOUT_SECONDS,
@@ -83,6 +85,9 @@ const skippableWhileScanning = new Set<PairingErrorCode>([
 ]);
 
 const idlePhase: PairingPhase = 'idle';
+
+/** Between a camera that stopped and the next attempt to read one. */
+const CAMERA_CHANGE_MS = 250;
 
 /**
  * Drives one QR-carried offer/answer exchange per session key.
@@ -177,6 +182,156 @@ export class PairingController {
     this.scheduleTick(session);
   }
 
+  // --- Two devices facing each other ---------------------------------------
+
+  /**
+   * Both devices call this, and everything up to the connection goes by itself. `address` may hold
+   * several addresses, separated by spaces. A session of the same name is replaced.
+   */
+  public startFacingPairing(input: {sessionKey: string; address: string; cameraId: string}): void {
+    this.requireEnabled();
+    const sessionKey = requireSessionKey(input.sessionKey);
+    const addresses = parseAddresses(input.address);
+    if (!addresses) {
+      throw new QrPairingError(
+        'invalid-argument',
+        'The address must be one or more URLs that start with http:// or https://.'
+      );
+    }
+    const earlier = this.sessions.get(sessionKey);
+    if (earlier) {
+      this.finish(earlier, 'cancelled', '', '');
+      this.releaseDisplay(earlier);
+      this.sessions.delete(sessionKey);
+    }
+    this.requireCapacity();
+
+    const session = this.createSession({
+      sessionKey,
+      role: 'hub',
+      expectedLocalPeerId: '',
+      localPeerId: '',
+      remotePeerId: ''
+    });
+    const whileOpen = (work: () => void): void => {
+      if (this.sessions.get(sessionKey) !== session || isTerminalPhase(session.phase)) return;
+      try {
+        work();
+      } catch (error) {
+        this.failFrom(session, error);
+      }
+    };
+    const pairing = new FacingPairing({
+      addresses,
+      webrtc: () => this.webrtc(),
+      now: () => this.clock.nowMilliseconds(),
+      onShow: (svg) =>
+        whileOpen(() => {
+          session.outgoingCurrentIndex = -1;
+          for (const target of session.displayTargets) this.display().show(target, svg);
+        }),
+      onChange: () => whileOpen(() => this.followFacing(session)),
+      onCodes: (codes) =>
+        whileOpen(() => {
+          this.attachOutgoing(session, codes);
+          this.followFacing(session);
+        }),
+      onError: (error) => whileOpen(() => this.failFrom(session, error))
+    });
+    session.facing = {pairing, address: input.address, cameraId: input.cameraId};
+    session.phase = 'aligning';
+    session.timeoutMilliseconds = FACING_TIMEOUT_SECONDS * 1000;
+    this.sessions.set(sessionKey, session);
+    this.scheduleTick(session);
+    void this.scanFacing(session, input.cameraId).catch((error: unknown) =>
+      whileOpen(() => this.failFrom(session, error))
+    );
+  }
+
+  /**
+   * Reads for as long as the pairing lasts. A project that changes to another camera stops the one in use,
+   * so a camera that had been read is asked for again. One that never worked is an error.
+   */
+  private async scanFacing(session: PairingSessionState, cameraId: string): Promise<void> {
+    const {epoch} = session;
+    while (!this.isStale(session, epoch)) {
+      const startedAt = this.clock.nowMilliseconds();
+      try {
+        await this.scanFromCamera(session.sessionKey, cameraId);
+        return;
+      } catch (error) {
+        const isCamera = !(error instanceof QrPairingError) || error.code === 'camera-unavailable';
+        if (!isCamera) throw error;
+        if (this.clock.nowMilliseconds() - startedAt < CAMERA_CHANGE_MS) {
+          throw error instanceof QrPairingError
+            ? error
+            : new QrPairingError('camera-unavailable', messageOf(error), {cause: error});
+        }
+      }
+      // Time for the project to start the other camera, which is then joined.
+      await new Promise((resolve) => setTimeout(resolve, CAMERA_CHANGE_MS));
+    }
+  }
+
+  /** Shows on the sprite what the other device needs next, until the display or the pairing is ended. */
+  public showFacing(sessionKey: string, target: TurboWarpTarget | undefined): void {
+    const session = this.requireSession(sessionKey);
+    const facing = requireFacing(session);
+    if (isTerminalPhase(session.phase)) return;
+    session.displayTargets.add(this.display().show(target, facing.pairing.svg));
+  }
+
+  /** Empty unless the session is one of two devices facing each other. */
+  public facingState(sessionKey: string): string {
+    const session = this.sessions.get(sessionKey.trim());
+    if (!session?.facing) return '';
+    return isTerminalPhase(session.phase) ? session.phase : session.facing.pairing.state;
+  }
+
+  public facingSeenCount(sessionKey: string): number {
+    return this.sessions.get(sessionKey.trim())?.facing?.pairing.seenCount ?? 0;
+  }
+
+  public startFacingExchange(sessionKey: string): void {
+    const session = this.requireSession(sessionKey);
+    requireFacing(session).pairing.request();
+  }
+
+  /** Releases the camera and the sprite. An established connection stays up, and the session tells so. */
+  public endFacing(sessionKey: string): void {
+    const session = this.sessions.get(requireSessionKey(sessionKey));
+    if (!session) return;
+    requireFacing(session);
+    if (!isTerminalPhase(session.phase)) this.finish(session, 'cancelled', '', '');
+    this.releaseDisplay(session);
+  }
+
+  /** Brings what every session tells in step with the handshake. */
+  private followFacing(session: PairingSessionState): void {
+    const pairing = session.facing?.pairing;
+    if (!pairing) return;
+    const {local, remote} = pairing.names;
+    session.localPeerId = local;
+    session.remotePeerId = remote;
+    if (local === '') {
+      session.phase = 'aligning';
+      session.exchangeId = '';
+      session.outgoing = undefined;
+      session.outgoingSvgs = [];
+      return;
+    }
+    const isHub = pairing.role === 'show';
+    session.role = isHub ? 'hub' : 'camera';
+    const marks = pairing.readMarks;
+    if (pairing.state === 'connecting') session.phase = 'connecting';
+    else if (session.outgoing && isHub) {
+      session.phase = marks.length > 0 ? 'awaiting-answer' : 'offer-ready';
+    } else if (session.outgoing) session.phase = 'answer-ready';
+    else if (isHub) session.phase = 'creating-offer';
+    else if (marks.length === 0) session.phase = 'awaiting-offer';
+    else session.phase = marks.includes(false) ? 'receiving' : 'creating-answer';
+  }
+
   // --- Receiving -----------------------------------------------------------
 
   /**
@@ -193,7 +348,11 @@ export class PairingController {
   public async ingestQrRead(sessionKey: string, read: QrRead): Promise<void> {
     this.requireEnabled();
     const session = this.requireSession(sessionKey);
-    return this.inTurn(session, () => this.takeRead(session, read));
+    return this.inTurn(session, async () => {
+      if (!session.facing) return this.takeRead(session, read);
+      this.requireOpen(session);
+      return session.facing.pairing.see(read);
+    });
   }
 
   /**
@@ -203,6 +362,7 @@ export class PairingController {
   public async ingestQrText(sessionKey: string, text: string): Promise<void> {
     this.requireEnabled();
     const session = this.requireSession(sessionKey);
+    requireUnaided(session);
     return this.inTurn(session, () => this.takeText(session, text));
   }
 
@@ -502,7 +662,11 @@ export class PairingController {
     try {
       while (!this.isStale(session, epoch) && !isTerminalPhase(session.phase)) {
         if (session.delivered) return;
-        const read = await scan.scanOnce({cameraId: camera, signal: abort.signal});
+        const read = await scan.scanOnce({
+          cameraId: camera,
+          signal: abort.signal,
+          ...(session.facing ? {intervalMilliseconds: FACING_INTERVAL_MS} : {})
+        });
         if (this.isStale(session, epoch)) return;
         try {
           await this.ingestQrRead(sessionKey, read);
@@ -529,12 +693,20 @@ export class PairingController {
     const session = this.sessions.get(requireSessionKey(sessionKey));
     if (!session) return;
     this.finish(session, 'cancelled', '', '');
+    this.releaseDisplay(session);
   }
 
   /** Cancels the current exchange and starts a new one with a fresh exchange ID. */
   public async retryPairing(sessionKey: string): Promise<void> {
     this.requireEnabled();
     const session = this.requireSession(sessionKey);
+    if (session.facing) {
+      const {address, cameraId} = session.facing;
+      const targets = [...session.displayTargets];
+      this.startFacingPairing({sessionKey, address, cameraId});
+      for (const target of targets) this.showFacing(sessionKey, target);
+      return;
+    }
     this.finish(session, 'cancelled', '', '');
     this.resetSession(session);
     if (session.role === 'hub') {
@@ -563,6 +735,7 @@ export class PairingController {
    */
   public setFineness(sessionKey: string, version: number, level: string, read = ''): void {
     const session = this.requireSession(sessionKey);
+    requireUnaided(session);
     const maxVersion = requireVersion(version);
     if (!isLevel(level)) {
       throw new QrPairingError('invalid-argument', 'QR error correction must be L, M, Q, or H.');
@@ -608,6 +781,7 @@ export class PairingController {
     }
     const elapsed = this.clock.nowMilliseconds() - session.startedAtMonotonic;
     const remaining = Math.max(0, session.timeoutMilliseconds - elapsed);
+    const marks = isTerminalPhase(session.phase) ? [] : session.facing?.pairing.readMarks;
     return {
       phase: this.enabled ? session.phase : 'disabled',
       role: session.role,
@@ -617,9 +791,11 @@ export class PairingController {
       remotePeerId: session.remotePeerId,
       outgoingPartCount: session.outgoingSvgs.length,
       outgoingCurrentPart: session.outgoingCurrentIndex + 1,
-      receivedParts: session.assembler.receivedCount(),
-      requiredParts: session.assembler.requiredCount(),
-      missingParts: session.assembler.missingParts().map((index) => index + 1),
+      receivedParts: marks?.filter(Boolean).length ?? session.assembler.receivedCount(),
+      requiredParts: marks?.length ?? session.assembler.requiredCount(),
+      missingParts: marks
+        ? marks.flatMap((isRead, index) => (isRead ? [] : [index + 1]))
+        : session.assembler.missingParts().map((index) => index + 1),
       connectionState: session.peerCreated ? this.readConnectionState(session) : '',
       errorCode: session.errorCode,
       errorMessage: session.errorMessage,
@@ -664,6 +840,7 @@ export class PairingController {
         continue;
       }
       this.finish(session, 'cancelled', '', '');
+      this.releaseDisplay(session);
     }
     void this.releaseScanner();
   }
@@ -871,6 +1048,7 @@ export class PairingController {
       displayTargets: new Set(),
       scanAbort: undefined,
       waiters: [],
+      facing: undefined,
       readCount: 0,
       lastRead: '',
       lastReadDetail: ''
@@ -909,12 +1087,20 @@ export class PairingController {
     session.tickTimer = setTimeout(() => {
       session.tickTimer = undefined;
       this.tick(session);
-    }, TICK_INTERVAL_MS);
+    }, session.facing ? FACING_INTERVAL_MS : TICK_INTERVAL_MS);
   }
 
   private tick(session: PairingSessionState): void {
     if (this.sessions.get(session.sessionKey) !== session) return;
     if (isTerminalPhase(session.phase)) return;
+    const pairing = session.facing?.pairing;
+    if (pairing) {
+      pairing.tick();
+      if (isTerminalPhase(session.phase)) return;
+      session.peerCreated = pairing.isLinked && session.remotePeerId !== '';
+      // Until this device has read everything, the handshake itself knows when to look again.
+      if (session.phase !== 'connecting') session.startedAtMonotonic = this.clock.nowMilliseconds();
+    }
     const elapsed = this.clock.nowMilliseconds() - session.startedAtMonotonic;
     if (elapsed >= session.timeoutMilliseconds) {
       this.finish(session, 'expired', 'timeout', 'The pairing exchange timed out.');
@@ -959,14 +1145,19 @@ export class PairingController {
     session.errorMessage = errorMessage;
     this.clearTimer(session);
     session.scanAbort?.abort();
-    this.releaseDisplay(session);
+    const pairing = session.facing?.pairing;
+    pairing?.stop();
+    // A script hides the sprite only after it learns that the pairing is over. With its costume back before
+    // that, the sprite would flash up in another size, so facing devices keep the last code until then.
+    if (!pairing) this.releaseDisplay(session);
     // The codes carry the pairing code, SDP and all. Once the exchange is over,
     // connected or not, nothing reads them again, so they are not kept.
     this.dropCodes(session);
     if (!connected) {
-      if (session.peerCreated) {
+      const peer = pairing ? pairing.peer : session.peerCreated ? session.remotePeerId : '';
+      if (peer) {
         try {
-          this.webrtc().closePeer(session.remotePeerId);
+          this.webrtc().closePeer(peer);
         } catch {
           // The capability may be gone during teardown; nothing else to release.
         }
@@ -1079,12 +1270,33 @@ export class PairingController {
   }
 }
 
+function requireFacing(session: PairingSessionState): NonNullable<PairingSessionState['facing']> {
+  if (session.facing) return session.facing;
+  throw new QrPairingError(
+    'invalid-argument',
+    `Pairing session ${session.sessionKey} was not started as a facing pairing.`
+  );
+}
+
+/** Devices facing each other do this by themselves. Doing it from outside as well would confuse them. */
+function requireUnaided(session: PairingSessionState): void {
+  if (!session.facing) return;
+  throw new QrPairingError(
+    'invalid-argument',
+    `Pairing session ${session.sessionKey} is a facing pairing, which does this by itself.`
+  );
+}
+
 function requireSessionKey(value: string): string {
   const key = typeof value === 'string' ? value.trim() : '';
   if (key === '') {
     throw new QrPairingError('invalid-argument', 'Pairing session name must not be empty.');
   }
   return key;
+}
+
+function messageOf(error: unknown): string {
+  return error instanceof Error ? error.message : String(error);
 }
 
 /** The error code a failure carries, for reporting why a code was ignored. */

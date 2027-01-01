@@ -398,6 +398,80 @@
           "defaultValue": ""
         }
       }
+    },
+    {
+      "opcode": "startFacingPairing",
+      "blockType": "command",
+      "text": "start facing pairing [SESSION] at address [URL] with camera [CAMERA_ID]",
+      "arguments": {
+        "SESSION": {
+          "type": "string",
+          "defaultValue": "pairing-1"
+        },
+        "URL": {
+          "type": "string",
+          "defaultValue": "https://example.com/"
+        },
+        "CAMERA_ID": {
+          "type": "string",
+          "defaultValue": "default"
+        }
+      }
+    },
+    {
+      "opcode": "showFacingQr",
+      "blockType": "command",
+      "text": "show facing QR of [SESSION] on this sprite",
+      "arguments": {
+        "SESSION": {
+          "type": "string",
+          "defaultValue": "pairing-1"
+        }
+      }
+    },
+    {
+      "opcode": "facingState",
+      "blockType": "reporter",
+      "text": "facing state of [SESSION]",
+      "arguments": {
+        "SESSION": {
+          "type": "string",
+          "defaultValue": "pairing-1"
+        }
+      }
+    },
+    {
+      "opcode": "facingSeenCount",
+      "blockType": "reporter",
+      "text": "facing codes seen of [SESSION]",
+      "arguments": {
+        "SESSION": {
+          "type": "string",
+          "defaultValue": "pairing-1"
+        }
+      }
+    },
+    {
+      "opcode": "startFacingExchange",
+      "blockType": "command",
+      "text": "start facing exchange of [SESSION] now",
+      "arguments": {
+        "SESSION": {
+          "type": "string",
+          "defaultValue": "pairing-1"
+        }
+      }
+    },
+    {
+      "opcode": "endFacingPairing",
+      "blockType": "command",
+      "text": "end facing pairing [SESSION]",
+      "arguments": {
+        "SESSION": {
+          "type": "string",
+          "defaultValue": "pairing-1"
+        }
+      }
     }
   ]
 }
