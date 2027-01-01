@@ -264,6 +264,28 @@
       ]
     },
     {
+      "opcode": "setPairingQrFineness",
+      "blockType": "COMMAND",
+      "arguments": [
+        {
+          "id": "LEVEL",
+          "type": "STRING"
+        },
+        {
+          "id": "READ",
+          "type": "STRING"
+        },
+        {
+          "id": "SESSION",
+          "type": "STRING"
+        },
+        {
+          "id": "VERSION",
+          "type": "NUMBER"
+        }
+      ]
+    },
+    {
       "opcode": "setPairingTimeout",
       "blockType": "COMMAND",
       "arguments": [

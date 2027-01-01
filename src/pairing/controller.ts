@@ -1,16 +1,18 @@
 import {systemMonotonicClock, type MonotonicClock} from '../clock.js';
 import {featureFlags} from '../config/feature-flags.js';
-import {qrConfig} from '../config/qr-config.js';
+import {isLevel, qrConfig} from '../config/qr-config.js';
 import {QrPairingError, type PairingErrorCode} from '../errors.js';
 import type {AddOutcome, StructuredAppendRead} from '@kubohiroya/qrcode-structured-append';
 import {
   createPairingCodes,
   PairingAssembler,
-  readPairingMessage,
+  requireVersion,
+  resplit,
   type CreateCodesOptions,
   type PairingCodes
 } from '../qr/courier.js';
 import {
+  parseMessage,
   requireIdentifier,
   type PairingMessage,
   type PairingMessageHeader,
@@ -77,8 +79,7 @@ const skippableWhileScanning = new Set<PairingErrorCode>([
   'reply-mismatch',
   'message-mismatch',
   'conflicting-part',
-  'length-mismatch',
-  'hash-mismatch'
+  'length-mismatch'
 ]);
 
 const idlePhase: PairingPhase = 'idle';
@@ -215,11 +216,13 @@ export class PairingController {
   private async takeRead(session: PairingSessionState, read: QrRead): Promise<void> {
     this.requireOpen(session);
     const position = read.structuredAppend;
-    if (position === null) {
+    const isAlone = position === null || position.count === 1;
+    if (isAlone && (read.text.startsWith('twqr/') || !session.assembler.takes(read.bytes))) {
       await this.takeText(session, read.text);
       return;
     }
-    const symbol = {...position, bytes: read.bytes};
+    // What was left of a message may fit one code, which then is not part of a sequence.
+    const symbol = {...(position ?? {index: 0, count: 1, parity: 0}), bytes: read.bytes};
     const part = `${symbol.index + 1} / ${symbol.count}`;
 
     if (session.delivered) {
@@ -235,7 +238,7 @@ export class PairingController {
     }
 
     let outcome = this.addTo(session, session.assembler, symbol);
-    if (outcome.result === 'foreign' && !session.assembler.headerVerified) {
+    if (outcome.result === 'foreign') {
       outcome = this.offerToCandidate(session, symbol) ?? outcome;
     }
     if (outcome.result === 'foreign') {
@@ -270,11 +273,9 @@ export class PairingController {
     const epoch = session.epoch;
     let message: PairingMessage;
     try {
-      message = await assembler.assemble();
-      if (this.isStale(session, epoch)) return;
+      message = assembler.assemble();
       this.verifyHeader(session, message.header);
     } catch (error) {
-      if (this.isStale(session, epoch)) return;
       assembler.clear();
       this.noteRead(session, 'foreign', codeOf(error));
       throw error;
@@ -288,8 +289,7 @@ export class PairingController {
     this.requireOpen(session);
     // Text that is not a pairing message at all throws here and is not reported.
     const epoch = session.epoch;
-    const message = await readPairingMessage(text);
-    if (this.isStale(session, epoch)) return;
+    const message = parseMessage(text);
     try {
       this.verifyHeader(session, message.header);
     } catch (error) {
@@ -338,6 +338,8 @@ export class PairingController {
     session: PairingSessionState,
     symbol: StructuredAppendRead
   ): AddOutcome | undefined {
+    // Once the message is known, no other one takes its place.
+    if (session.assembler.headerVerified) return undefined;
     const candidate = session.candidate;
     try {
       let outcome = candidate.add(symbol);
@@ -554,6 +556,30 @@ export class PairingController {
     session.timeoutMilliseconds = Math.floor(seconds * 1000);
   }
 
+  /**
+   * Sets how fine the codes of one session may be. A message already split is split again. `read` holds a
+   * 0 or 1 for each of its codes in order, 1 for those the other device has read: only what those do not
+   * hold is split. Empty, the whole message is.
+   */
+  public setFineness(sessionKey: string, version: number, level: string, read = ''): void {
+    const session = this.requireSession(sessionKey);
+    const maxVersion = requireVersion(version);
+    if (!isLevel(level)) {
+      throw new QrPairingError('invalid-argument', 'QR error correction must be L, M, Q, or H.');
+    }
+    const {outgoing} = session;
+    if (outgoing) {
+      const marks = read === '' ? undefined : Array.from(read, (mark) => mark === '1');
+      const next = resplit(outgoing, level, maxVersion, marks);
+      if (next !== outgoing) {
+        session.outgoing = next;
+        session.outgoingSvgs = next.svgs;
+        session.outgoingCurrentIndex = -1;
+      }
+    }
+    session.fineness = {maxVersion, level};
+  }
+
   // --- Observation ---------------------------------------------------------
 
   public progress(sessionKey: string): PairingProgress {
@@ -670,7 +696,7 @@ export class PairingController {
           'TurboWarp WebRTC did not return an offer pairing code.'
         );
       }
-      const parts = await createPairingCodes(code, this.codeOptions(session, 'offer'));
+      const parts = createPairingCodes(code, this.codeOptions(session, 'offer'));
       if (this.isStale(session, epoch)) return;
       this.attachOutgoing(session, parts);
       session.phase = 'offer-ready';
@@ -715,7 +741,7 @@ export class PairingController {
           'TurboWarp WebRTC did not return an answer pairing code.'
         );
       }
-      const parts = await createPairingCodes(code, this.codeOptions(session, 'answer'));
+      const parts = createPairingCodes(code, this.codeOptions(session, 'answer'));
       if (this.isStale(session, epoch)) return;
       this.attachOutgoing(session, parts);
       session.phase = 'answer-ready';
@@ -733,8 +759,10 @@ export class PairingController {
     const common = {
       senderPeerId: session.localPeerId,
       targetPeerId: session.remotePeerId,
-      errorCorrectionLevel: this.errorCorrectionLevel,
-      maxVersion: kind === 'offer' ? this.offerMaxVersion : this.answerMaxVersion,
+      errorCorrectionLevel: session.fineness?.level ?? this.errorCorrectionLevel,
+      maxVersion:
+        session.fineness?.maxVersion ??
+        (kind === 'offer' ? this.offerMaxVersion : this.answerMaxVersion),
       createdAt: this.now()
     };
     return kind === 'offer'
@@ -835,6 +863,7 @@ export class PairingController {
       delivered: false,
       peerCreated: false,
       timeoutMilliseconds: DEFAULT_TIMEOUT_SECONDS * 1000,
+      fineness: undefined,
       startedAtMonotonic: this.clock.nowMilliseconds(),
       errorCode: '',
       errorMessage: '',

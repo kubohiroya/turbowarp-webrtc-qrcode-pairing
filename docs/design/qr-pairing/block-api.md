@@ -86,8 +86,9 @@ Offer全part受信後の`acceptOffer`とAnswer分割は内部で自動実行し�
 | `cancelPairing` | COMMAND | `cancel pairing [SESSION]` | epoch++、資源解放、`cancelled`へ。成立済み接続は切らない |
 | `retryPairing` | COMMAND | `retry pairing [SESSION]` | 取消後に新しい`exchangeId`で同ロールの交換を再開 |
 | `setPairingTimeout` | COMMAND | `set pairing timeout of [SESSION] to [SECONDS] seconds` | 1〜3600。範囲外は`invalid-argument` |
+| `setPairingQrFineness` | COMMAND | `make pairing QR codes of [SESSION] up to version [VERSION] at error correction [LEVEL] without those read [READ]` | version 1〜40、LEVELはL・M・Q・H。作成済みのQRコードは分割し直す。READは今のQRごとの1（読めた）と0（まだ）の並びで、0の部分だけを分け直す。空ならメッセージ全体。範囲外は`invalid-argument` |
 
-合計 28 opcode（COMMAND 11 / REPORTER 16 / BOOLEAN 1）。実装時に `pairingQrPartDataUri` と `pairingRemainingSeconds` を加え、表示選択と表示適用を分けた結果。
+合計 29 opcode（COMMAND 12 / REPORTER 16 / BOOLEAN 1）。実装時に `pairingQrPartDataUri` と `pairingRemainingSeconds` を加え、表示選択と表示適用を分けた結果。
 
 ## 8. エラーの返し方
 

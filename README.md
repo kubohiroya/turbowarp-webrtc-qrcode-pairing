@@ -76,15 +76,15 @@ A pairing session cannot be handed from one app to another. Opening a different 
 
 ## Transport format
 
-A pairing message is text in the `twqr/2` format: the protocol, a JSON header, and the pairing code, one per line. The header names the session, the sender and target peers, the message kind, the message id, what it replies to, the code's length and its SHA-256 hash.
+A pairing message is text in the `twqr/3` format: the protocol, a JSON header, and the pairing code, one per line. The header names the session, the sender and target peers, the message kind, the message id, what it replies to, and the code's length.
 
-The message is carried as one Structured Append sequence, made by [`@kubohiroya/qrcode-structured-append`](https://github.com/kubohiroya/qrcode-structured-append). Each code holds its position, the count and the sequence's parity in the standard header, so a reader knows which code it has without any wrapper of this extension's. The header line comes first, so the leading codes of a sequence tell a reader whose message it is before the rest arrive: the first code alone at the default settings, the first few when codes are small or the error correction is high.
+The message is split over the codes of a Structured Append sequence, made by [`@kubohiroya/qrcode-structured-append`](https://github.com/kubohiroya/qrcode-structured-append). In front of its text, each code holds five bytes: three that name the message, chosen at random, and two that tell where in the message the text begins. So each code has its place by itself. A message that is not read well can go on in coarser codes, and only for what is still missing: `make pairing QR codes of [SESSION] …` takes which codes were read. A message that fits into one code is carried as the text alone. The header line comes first, so the leading codes tell a reader whose message it is before the rest arrive.
 
-Reading goes by sequence. The first code read decides the sequence being collected; codes of any other sequence are reported as `foreign` and ignored. Until that sequence's header has been read, codes of another sequence are collected on the side, and if their header shows they belong to this exchange they replace it, so a stray code of an old projection cannot block the right one. A sequence that turns out to be another exchange's, or damaged, is dropped and collected again from the codes still being shown.
+Reading goes by message. The first code read decides the message being collected; codes of any other message are reported as `foreign` and ignored. Until that message's header has been read, codes of another message are collected on the side, and if their header shows they belong to this exchange they replace it, so a stray code of an old projection cannot block the right one. A message that turns out to be another exchange's, or does not fit together, is dropped and collected again from the codes still being shown.
 
-The parity only groups codes and collides one time in 256, so the hash in the header is what detects optical damage and mixed sequences. It is not authentication: anyone who can photograph the codes can recompute it. Treat a projected pairing code as visible to everyone who can see the projection.
+There is no checksum of the whole. Each QR code corrects its own errors, and the codes of two messages have the same name once in about 16.7 million. A pairing code that is damaged all the same is refused by WebRTC or does not connect, and the exchange has to be started again. Nothing here is authentication: anyone who can photograph the codes can make others like them. Treat a projected pairing code as visible to everyone who can see the projection.
 
-`twqr/1`, which put a JSON envelope into every code, and `twmp-qr/1` from `turbowarp-realtime-motion-capture` do not interoperate with this format and are rejected with `unsupported-protocol`.
+`twqr/1`, which put a JSON envelope into every code, `twqr/2`, which had to be read anew when it was split anew, and `twmp-qr/1` from `turbowarp-realtime-motion-capture` do not interoperate with this format. Both devices need version 0.10.0 or later.
 
 Limits: at most 16 codes per message, the Structured Append limit, and 32768 characters per pairing code. A pairing offer of about 1,250 characters is about eight version 10 codes; the version cap binds long before the character limit.
 
@@ -132,7 +132,7 @@ pnpm run dev
 
 Build output: `dist/webrtc-qrcode-pairing.js` and `dist/extension-manifest.json`. Load the JavaScript file as a custom TurboWarp extension. The manifest always records every declared block, including blocks the feature flag hides at runtime: it is the build-time contract, not the runtime state.
 
-Package name and version: `@kubohiroya/turbowarp-webrtc-qrcode-pairing@0.9.1`.
+Package name and version: `@kubohiroya/turbowarp-webrtc-qrcode-pairing@0.10.0`.
 
 ## Block reference
 
@@ -358,7 +358,7 @@ Waits for the connection, or fails when the session is cancelled, times out, or 
 
 ### `pairing error code of [SESSION]`
 
-Returns the latest error code, such as hash-mismatch or peer-mismatch, or an empty string.
+Returns the latest error code, such as reply-mismatch or peer-mismatch, or an empty string.
 
 | Property | Value |
 |---|---|
@@ -455,6 +455,19 @@ Sets how long the exchange waits, measured on this machine's own clock.
 | Opcode | `setPairingTimeout` |
 | `SESSION` | String, default: `pairing-1` |
 | `SECONDS` | Number, default: `600` |
+
+### `make pairing QR codes of [SESSION] up to version [VERSION] at error correction [LEVEL] without those read [READ]`
+
+Sets how fine the codes of this session may be, from 1 to 40, and their error correction: L, M, Q or H. Codes that were already made are made again from the same message. READ holds a 0 or 1 for each of them in order, 1 for those the other device has read, and only the rest of the message is made into codes. Empty makes codes of the whole message.
+
+| Property | Value |
+|---|---|
+| Type | Command |
+| Opcode | `setPairingQrFineness` |
+| `SESSION` | String, default: `pairing-1` |
+| `VERSION` | Number, default: `10` |
+| `LEVEL` | String, default: `M` |
+| `READ` | String, default: `` |
 
 <!-- END GENERATED BLOCKS -->
 

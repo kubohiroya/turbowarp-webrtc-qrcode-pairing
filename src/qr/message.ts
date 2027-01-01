@@ -2,20 +2,18 @@ import {QrPairingError} from '../errors.js';
 import {
   MAX_HEADER_LENGTH,
   MAX_IDENTIFIER_LENGTH,
-  MAX_MESSAGE_LENGTH,
-  MESSAGE_HASH_LENGTH
+  MAX_MESSAGE_LENGTH
 } from './limits.js';
 
 /**
  * Transport format identifier.
  *
- * `twqr/1` put a JSON envelope into every QR code. `twqr/2` puts one message
- * into a Structured Append sequence (ISO/IEC 18004), so the split is the
- * standard's, and a reader that knows the standard knows which code is which.
- * The two are not compatible, and `twqr/1` is rejected with
- * `unsupported-protocol`.
+ * `twqr/1` put a JSON envelope into every QR code. `twqr/2` split one message into a Structured Append
+ * sequence (ISO/IEC 18004), which had to be read from the start when it was split anew. In `twqr/3`
+ * each code also tells its place in the message. None can read another, and the older ones are rejected
+ * with `unsupported-protocol`.
  */
-export const QR_PROTOCOL = 'twqr/2';
+export const QR_PROTOCOL = 'twqr/3';
 
 export type QrMessageKind = 'offer' | 'answer';
 export type QrErrorCorrectionLevel = 'L' | 'M' | 'Q' | 'H';
@@ -23,8 +21,8 @@ export type QrErrorCorrectionLevel = 'L' | 'M' | 'Q' | 'H';
 /**
  * Who a message is from, who it is for, and what it answers.
  *
- * The Structured Append parity only groups codes, and eight bits of it collide
- * one time in 256, so the message carries its own exchange identity and hash.
+ * There is no checksum of the whole: each QR code corrects its own errors, and names the message it is
+ * of. A pairing code that is damaged all the same is refused by WebRTC, or does not connect.
  */
 export interface PairingMessageHeader {
   /** Identifies one offer/answer round trip. A retry always allocates a new one. */
@@ -34,7 +32,7 @@ export interface PairingMessageHeader {
   /** What the sender calls the receiver. The receiver adopts or verifies it. */
   readonly targetPeerId: string;
   readonly kind: QrMessageKind;
-  /** `<sessionId>.<first 12 characters of messageHash>`. */
+  /** `<sessionId>.<four characters of base64url>`. Those four are in front of each code of the message. */
   readonly messageId: string;
   /** For answers, the message ID of the offer being answered. Empty for offers. */
   readonly replyTo: string;
@@ -45,8 +43,6 @@ export interface PairingMessageHeader {
    */
   readonly createdAt: number;
   readonly messageLength: number;
-  /** SHA-256 of the pairing code, as unpadded base64url. */
-  readonly messageHash: string;
 }
 
 export interface PairingMessage {
@@ -57,7 +53,6 @@ export interface PairingMessage {
 
 /** Printable ASCII. Pairing codes are base64url, so this never rejects a valid payload. */
 const printableAscii = /^[ -~]+$/u;
-const base64Url = /^[A-Za-z0-9_-]+$/u;
 const headerKeys = [
   'sessionId',
   'senderPeerId',
@@ -66,8 +61,7 @@ const headerKeys = [
   'messageId',
   'replyTo',
   'createdAt',
-  'messageLength',
-  'messageHash'
+  'messageLength'
 ] as const;
 
 /**
@@ -83,7 +77,7 @@ export function formatMessage(message: PairingMessage): string {
   return `${QR_PROTOCOL}\n${JSON.stringify(header)}\n${message.payload}`;
 }
 
-/** Reads a whole message. The hash is checked separately, because it is asynchronous. */
+/** Reads a whole message. */
 export function parseMessage(text: string): PairingMessage {
   if (typeof text !== 'string') {
     throw new QrPairingError('invalid-envelope', 'Pairing message must be text.');
@@ -162,13 +156,6 @@ export function validateHeader(header: PairingMessageHeader): void {
       'message-too-large',
       `Pairing code must be at most ${MAX_MESSAGE_LENGTH} characters.`
     );
-  }
-  if (
-    typeof header.messageHash !== 'string' ||
-    header.messageHash.length !== MESSAGE_HASH_LENGTH ||
-    !base64Url.test(header.messageHash)
-  ) {
-    throw new QrPairingError('invalid-envelope', 'Pairing message hash is malformed.');
   }
 }
 

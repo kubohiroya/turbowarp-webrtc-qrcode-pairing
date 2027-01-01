@@ -126,7 +126,7 @@ describe('pairing validation', () => {
     camera.dispose();
   });
 
-  it('drops a sequence that fails the hash check and collects it again', async () => {
+  it('drops a message that cannot be a pairing code and collects it again', async () => {
     const hubRtc = new FakeWebRtc('hub', 1100);
     const cameraRtc = new FakeWebRtc('camera', 1100);
     const hub = controller(hubRtc);
@@ -137,24 +137,20 @@ describe('pairing validation', () => {
 
     const reads = outgoingReads(hub, 's');
     expect(reads.length).toBeGreaterThan(1);
-    // Two characters of the pairing code changed the same way: the Structured
-    // Append parity still matches, so only the message's own hash can tell.
     const damaged = reads.map((read, index) => {
       if (index !== reads.length - 1) return read;
       const bytes = read.bytes.slice();
-      const end = bytes.length - 1;
-      bytes[end] = (bytes[end] ?? 0) ^ 0x03;
-      bytes[end - 1] = (bytes[end - 1] ?? 0) ^ 0x03;
+      bytes[bytes.length - 1] = 1;
       return {...read, bytes};
     });
 
-    await expect(carry(camera, 's', damaged)).rejects.toMatchObject({code: 'hash-mismatch'});
+    await expect(carry(camera, 's', damaged)).rejects.toMatchObject({code: 'invalid-envelope'});
     expect(cameraRtc.acceptedOffers).toHaveLength(0);
     expect(camera.progress('s')).toMatchObject({
       phase: 'receiving',
       errorCode: '',
       lastRead: 'foreign',
-      lastReadDetail: 'hash-mismatch',
+      lastReadDetail: 'invalid-envelope',
       receivedParts: 0
     });
 

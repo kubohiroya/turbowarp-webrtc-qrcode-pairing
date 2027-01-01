@@ -4,7 +4,8 @@
 
 > [!NOTE]
 > 本文書群は0.1.0の設計記録です。0.2.0で搬送形式を`twqr/1`（QRごとのJSON envelope）から
-> `twqr/2`（1つのメッセージを連結QRコード＝Structured Append、ISO/IEC 18004で運ぶ）に置き換えた。
+> `twqr/2`（1つのメッセージを連結QRコード＝Structured Append、ISO/IEC 18004で運ぶ）に置き換え、
+> 0.10.0で`twqr/3`（各QRがメッセージ内の位置を持ち、全体のハッシュを持たない）に置き換えた。
 > 現行の形式と読取りの規則はリポジトリの[README](../../../README.ja.md#搬送形式)と
 > [利用ガイド](../../integration-guide.ja.md#6-qrの読取り)を正とする。
 
