@@ -3,7 +3,7 @@
 // Description: Exchanges WebRTC offers and answers by carrying them optically as QR codes.
 // By: Hiroya Kubo
 // License: MPL-2.0
-// Version: 0.11.0
+// Version: 0.11.1
 // Package: @kubohiroya/turbowarp-webrtc-qrcode-pairing
 // Repository: https://github.com/kubohiroya/turbowarp-webrtc-qrcode-pairing
 // Unsandboxed: required
@@ -17,7 +17,7 @@ try {
 // Description: Exchanges WebRTC offers and answers by carrying them optically as QR codes.
 // By: Hiroya Kubo
 // License: MPL-2.0
-// Version: 0.11.0
+// Version: 0.11.1
 // Package: @kubohiroya/turbowarp-webrtc-qrcode-pairing
 // Repository: https://github.com/kubohiroya/turbowarp-webrtc-qrcode-pairing
 
@@ -929,7 +929,7 @@ function _classPrivateMethodInitSpec(e, a) {
 	_checkPrivateRedeclaration(e, a), a.add(e);
 }
 //#endregion
-//#region node_modules/.pnpm/@kubohiroya+qrcode-structured-append@0.3.0/node_modules/@kubohiroya/qrcode-structured-append/dist/index.js
+//#region node_modules/.pnpm/@kubohiroya+qrcode-structured-append@0.3.3/node_modules/@kubohiroya/qrcode-structured-append/dist/index.js
 var _Charset;
 var _label;
 var _values;
@@ -947,9 +947,15 @@ var _numTotalCodewords;
 var _numTotalECCodewords;
 var _numTotalDataCodewords;
 var _numECCodewordsPerBlock;
+var _width;
+var _height;
+var _rowSize;
+var _bits3;
+var _BitMatrix_brand;
 var _size;
 var _version;
 var _ecBlocks2;
+var _functionMatrix;
 var _alignmentPatterns;
 var _field;
 var _coefficients;
@@ -960,7 +966,7 @@ var _generator;
 var _expTable;
 var _logTable;
 var _length;
-var _bits3;
+var _bits4;
 var _BitArray_brand;
 var _size3;
 var _bytes;
@@ -970,26 +976,28 @@ var _field2;
 var _generators;
 var _bof;
 var _eof;
-var _bits4;
-var _depth;
-var _size4;
-var _unused;
-var _codes;
 var _bits5;
-var _dict;
-var _buffer;
-var _bytes2;
-var _bytes3;
+var _depth;
+var _unused;
+var _table;
 var _bits6;
-var _buffer2;
-var _length2;
+var _size4;
+var _buffer;
+var _dict;
 var _stream;
-var _width;
-var _height;
-var _foreground;
-var _background;
-var _pixels;
+var _block;
 var _Class_brand;
+var _length2;
+var _bytes2;
+var _Class_brand2;
+var _scale;
+var _width2;
+var _height2;
+var _margin;
+var _background;
+var _foreground;
+var _pixels;
+var _Class_brand3;
 var _mask;
 var _level2;
 var _version2;
@@ -1004,7 +1012,7 @@ var _charset;
 * @module QRCode
 * @package @nuintun/qrcode
 * @license MIT
-* @version 5.0.3
+* @version 5.1.0
 * @author nuintun <nuintun@qq.com>
 * @description A pure JavaScript QRCode encode and decode library.
 * @see https://github.com/nuintun/qrcode#readme
@@ -1046,7 +1054,7 @@ var Charset = (_label = /* @__PURE__ */ new WeakMap(), _values = /* @__PURE__ */
 * @module QRCode
 * @package @nuintun/qrcode
 * @license MIT
-* @version 5.0.3
+* @version 5.1.0
 * @author nuintun <nuintun@qq.com>
 * @description A pure JavaScript QRCode encode and decode library.
 * @see https://github.com/nuintun/qrcode#readme
@@ -1118,7 +1126,7 @@ var Mode = (_bits = /* @__PURE__ */ new WeakMap(), _characterCountBitsSet = /* @
 * @module QRCode
 * @package @nuintun/qrcode
 * @license MIT
-* @version 5.0.3
+* @version 5.1.0
 * @author nuintun <nuintun@qq.com>
 * @description A pure JavaScript QRCode encode and decode library.
 * @see https://github.com/nuintun/qrcode#readme
@@ -1151,7 +1159,7 @@ function calculateBCHCode(value, poly) {
 * @module QRCode
 * @package @nuintun/qrcode
 * @license MIT
-* @version 5.0.3
+* @version 5.1.0
 * @author nuintun <nuintun@qq.com>
 * @description A pure JavaScript QRCode encode and decode library.
 * @see https://github.com/nuintun/qrcode#readme
@@ -1259,7 +1267,7 @@ function isApplyMask(mask, x, y) {
 * @module QRCode
 * @package @nuintun/qrcode
 * @license MIT
-* @version 5.0.3
+* @version 5.1.0
 * @author nuintun <nuintun@qq.com>
 * @description A pure JavaScript QRCode encode and decode library.
 * @see https://github.com/nuintun/qrcode#readme
@@ -1292,7 +1300,7 @@ var ECLevel = (_bits2 = /* @__PURE__ */ new WeakMap(), _level = /* @__PURE__ */ 
 * @module QRCode
 * @package @nuintun/qrcode
 * @license MIT
-* @version 5.0.3
+* @version 5.1.0
 * @author nuintun <nuintun@qq.com>
 * @description A pure JavaScript QRCode encode and decode library.
 * @see https://github.com/nuintun/qrcode#readme
@@ -1318,7 +1326,7 @@ var ECB = (_count = /* @__PURE__ */ new WeakMap(), _numDataCodewords = /* @__PUR
 * @module QRCode
 * @package @nuintun/qrcode
 * @license MIT
-* @version 5.0.3
+* @version 5.1.0
 * @author nuintun <nuintun@qq.com>
 * @description A pure JavaScript QRCode encode and decode library.
 * @see https://github.com/nuintun/qrcode#readme
@@ -1366,20 +1374,119 @@ var ECBlocks = (_ecBlocks = /* @__PURE__ */ new WeakMap(), _numTotalCodewords = 
 * @module QRCode
 * @package @nuintun/qrcode
 * @license MIT
-* @version 5.0.3
+* @version 5.1.0
 * @author nuintun <nuintun@qq.com>
 * @description A pure JavaScript QRCode encode and decode library.
 * @see https://github.com/nuintun/qrcode#readme
 */
-var Version = (_size = /* @__PURE__ */ new WeakMap(), _version = /* @__PURE__ */ new WeakMap(), _ecBlocks2 = /* @__PURE__ */ new WeakMap(), _alignmentPatterns = /* @__PURE__ */ new WeakMap(), class {
+/**
+* @module BitMatrix
+*/
+var BitMatrix = (_width = /* @__PURE__ */ new WeakMap(), _height = /* @__PURE__ */ new WeakMap(), _rowSize = /* @__PURE__ */ new WeakMap(), _bits3 = /* @__PURE__ */ new WeakMap(), _BitMatrix_brand = /* @__PURE__ */ new WeakSet(), class BitMatrix {
+	constructor(width, height = width) {
+		_classPrivateMethodInitSpec(this, _BitMatrix_brand);
+		_classPrivateFieldInitSpec(this, _width, void 0);
+		_classPrivateFieldInitSpec(this, _height, void 0);
+		_classPrivateFieldInitSpec(this, _rowSize, void 0);
+		_classPrivateFieldInitSpec(this, _bits3, void 0);
+		const rowSize = width + 31 >>> 5;
+		const bitsCapacity = rowSize * height;
+		_classPrivateFieldSet2(_width, this, width);
+		_classPrivateFieldSet2(_height, this, height);
+		_classPrivateFieldSet2(_rowSize, this, rowSize);
+		_classPrivateFieldSet2(_bits3, this, new Int32Array(bitsCapacity));
+	}
+	/**
+	* @property width
+	* @description The width of the matrix.
+	*/
+	get width() {
+		return _classPrivateFieldGet2(_width, this);
+	}
+	/**
+	* @property height
+	* @description The height of the matrix.
+	*/
+	get height() {
+		return _classPrivateFieldGet2(_height, this);
+	}
+	/**
+	* @method set
+	* @description Set the bit value to 1 of the specified coordinate.
+	* @param x The x coordinate.
+	* @param y The y coordinate.
+	*/
+	set(x, y) {
+		_classPrivateFieldGet2(_bits3, this)[_assertClassBrand(_BitMatrix_brand, this, _offset).call(this, x, y)] |= getBitMask(x);
+	}
+	/**
+	* @method get
+	* @description Get the bit value of the specified coordinate.
+	* @param x The x coordinate.
+	* @param y The y coordinate.
+	*/
+	get(x, y) {
+		return toBit(_classPrivateFieldGet2(_bits3, this)[_assertClassBrand(_BitMatrix_brand, this, _offset).call(this, x, y)] >>> getBitOffset(x));
+	}
+	flip(x, y) {
+		if (x != null && y != null) _classPrivateFieldGet2(_bits3, this)[_assertClassBrand(_BitMatrix_brand, this, _offset).call(this, x, y)] ^= getBitMask(x);
+		else {
+			const bits = _classPrivateFieldGet2(_bits3, this);
+			const { length } = bits;
+			for (let i = 0; i < length; i++) bits[i] = ~bits[i];
+		}
+	}
+	/**
+	* @method clone
+	* @description Clone the bit matrix.
+	*/
+	clone() {
+		const matrix = new BitMatrix(_classPrivateFieldGet2(_width, this), _classPrivateFieldGet2(_height, this));
+		_classPrivateFieldGet2(_bits3, matrix).set(_classPrivateFieldGet2(_bits3, this));
+		return matrix;
+	}
+	/**
+	* @method setRegion
+	* @description Set the bit value to 1 of the specified region.
+	* @param left The left coordinate.
+	* @param top The top coordinate.
+	* @param width The width to set.
+	* @param height The height to set.
+	*/
+	setRegion(left, top, width, height) {
+		const bits = _classPrivateFieldGet2(_bits3, this);
+		const right = left + width;
+		const bottom = top + height;
+		const rowSize = _classPrivateFieldGet2(_rowSize, this);
+		for (let y = top; y < bottom; y++) {
+			const offset = y * rowSize;
+			for (let x = left; x < right; x++) bits[offset + (x >>> 5)] |= getBitMask(x);
+		}
+	}
+});
+function _offset(x, y) {
+	return y * _classPrivateFieldGet2(_rowSize, this) + (x >>> 5);
+}
+/**
+* @module QRCode
+* @package @nuintun/qrcode
+* @license MIT
+* @version 5.1.0
+* @author nuintun <nuintun@qq.com>
+* @description A pure JavaScript QRCode encode and decode library.
+* @see https://github.com/nuintun/qrcode#readme
+*/
+var Version = (_size = /* @__PURE__ */ new WeakMap(), _version = /* @__PURE__ */ new WeakMap(), _ecBlocks2 = /* @__PURE__ */ new WeakMap(), _functionMatrix = /* @__PURE__ */ new WeakMap(), _alignmentPatterns = /* @__PURE__ */ new WeakMap(), class {
 	constructor(version, alignmentPatterns, ...ecBlocks) {
 		_classPrivateFieldInitSpec(this, _size, void 0);
 		_classPrivateFieldInitSpec(this, _version, void 0);
 		_classPrivateFieldInitSpec(this, _ecBlocks2, void 0);
+		_classPrivateFieldInitSpec(this, _functionMatrix, void 0);
 		_classPrivateFieldInitSpec(this, _alignmentPatterns, void 0);
+		const size = 17 + 4 * version;
+		_classPrivateFieldSet2(_size, this, size);
 		_classPrivateFieldSet2(_version, this, version);
 		_classPrivateFieldSet2(_ecBlocks2, this, ecBlocks);
-		_classPrivateFieldSet2(_size, this, 17 + 4 * version);
 		_classPrivateFieldSet2(_alignmentPatterns, this, alignmentPatterns);
 	}
 	get size() {
@@ -1390,6 +1497,14 @@ var Version = (_size = /* @__PURE__ */ new WeakMap(), _version = /* @__PURE__ */
 	}
 	get alignmentPatterns() {
 		return _classPrivateFieldGet2(_alignmentPatterns, this);
+	}
+	get functionMatrix() {
+		let functionMatrix = _classPrivateFieldGet2(_functionMatrix, this);
+		if (functionMatrix == null) {
+			functionMatrix = buildFunctionMatrix(_classPrivateFieldGet2(_size, this), _classPrivateFieldGet2(_version, this), _classPrivateFieldGet2(_alignmentPatterns, this));
+			_classPrivateFieldSet2(_functionMatrix, this, functionMatrix);
+		}
+		return functionMatrix;
 	}
 	getECBlocks({ level }) {
 		return _classPrivateFieldGet2(_ecBlocks2, this)[level];
@@ -1639,11 +1754,30 @@ var VERSIONS = [
 		170
 	], new ECBlocks(30, new ECB(19, 118), new ECB(6, 119)), new ECBlocks(28, new ECB(18, 47), new ECB(31, 48)), new ECBlocks(30, new ECB(34, 24), new ECB(34, 25)), new ECBlocks(30, new ECB(20, 15), new ECB(61, 16)))
 ];
+function buildFunctionMatrix(size, version, alignmentPatterns) {
+	const { length } = alignmentPatterns;
+	const matrix = new BitMatrix(size);
+	const max = length - 1;
+	matrix.setRegion(0, 0, 9, 9);
+	matrix.setRegion(size - 8, 0, 8, 9);
+	matrix.setRegion(0, size - 8, 9, 8);
+	for (let x = 0; x < length; x++) {
+		const top = alignmentPatterns[x] - 2;
+		for (let y = 0; y < length; y++) if ((x !== 0 || y !== 0 && y !== max) && (x !== max || y !== 0)) matrix.setRegion(alignmentPatterns[y] - 2, top, 5, 5);
+	}
+	matrix.setRegion(6, 9, 1, size - 17);
+	matrix.setRegion(9, 6, size - 17, 1);
+	if (version > 6) {
+		matrix.setRegion(size - 11, 0, 3, 6);
+		matrix.setRegion(0, size - 11, 6, 3);
+	}
+	return matrix;
+}
 /**
 * @module QRCode
 * @package @nuintun/qrcode
 * @license MIT
-* @version 5.0.3
+* @version 5.1.0
 * @author nuintun <nuintun@qq.com>
 * @description A pure JavaScript QRCode encode and decode library.
 * @see https://github.com/nuintun/qrcode#readme
@@ -1766,7 +1900,7 @@ var Polynomial = (_field = /* @__PURE__ */ new WeakMap(), _coefficients = /* @__
 * @module QRCode
 * @package @nuintun/qrcode
 * @license MIT
-* @version 5.0.3
+* @version 5.1.0
 * @author nuintun <nuintun@qq.com>
 * @description A pure JavaScript QRCode encode and decode library.
 * @see https://github.com/nuintun/qrcode#readme
@@ -1835,7 +1969,7 @@ var QR_CODE_FIELD_256 = new (_size2 = /* @__PURE__ */ new WeakMap(), _one = /* @
 * @module QRCode
 * @package @nuintun/qrcode
 * @license MIT
-* @version 5.0.3
+* @version 5.1.0
 * @author nuintun <nuintun@qq.com>
 * @description A pure JavaScript QRCode encode and decode library.
 * @see https://github.com/nuintun/qrcode#readme
@@ -1851,7 +1985,7 @@ function getUnicodeCodes(content, maxCode) {
 	}
 	return new Uint8Array(bytes);
 }
-function encode$1(content, charset) {
+function encode$2(content, charset) {
 	switch (charset) {
 		case Charset.ASCII: return getUnicodeCodes(content, 127);
 		case Charset.ISO_8859_1: return getUnicodeCodes(content, 255);
@@ -1863,7 +1997,7 @@ function encode$1(content, charset) {
 * @module QRCode
 * @package @nuintun/qrcode
 * @license MIT
-* @version 5.0.3
+* @version 5.1.0
 * @author nuintun <nuintun@qq.com>
 * @description A pure JavaScript QRCode encode and decode library.
 * @see https://github.com/nuintun/qrcode#readme
@@ -1878,13 +2012,13 @@ function offset(index) {
 function makeArray(length) {
 	return new Int32Array(length + 31 >>> 5);
 }
-var BitArray = (_length = /* @__PURE__ */ new WeakMap(), _bits3 = /* @__PURE__ */ new WeakMap(), _BitArray_brand = /* @__PURE__ */ new WeakSet(), class BitArray {
+var BitArray = (_length = /* @__PURE__ */ new WeakMap(), _bits4 = /* @__PURE__ */ new WeakMap(), _BitArray_brand = /* @__PURE__ */ new WeakSet(), class BitArray {
 	constructor(length = 0) {
 		_classPrivateMethodInitSpec(this, _BitArray_brand);
 		_classPrivateFieldInitSpec(this, _length, void 0);
-		_classPrivateFieldInitSpec(this, _bits3, void 0);
+		_classPrivateFieldInitSpec(this, _bits4, void 0);
 		_classPrivateFieldSet2(_length, this, length);
-		_classPrivateFieldSet2(_bits3, this, makeArray(length));
+		_classPrivateFieldSet2(_bits4, this, makeArray(length));
 	}
 	get length() {
 		return _classPrivateFieldGet2(_length, this);
@@ -1893,15 +2027,15 @@ var BitArray = (_length = /* @__PURE__ */ new WeakMap(), _bits3 = /* @__PURE__ *
 		return _classPrivateFieldGet2(_length, this) + 7 >>> 3;
 	}
 	set(index) {
-		_classPrivateFieldGet2(_bits3, this)[offset(index)] |= getBitMask(index);
+		_classPrivateFieldGet2(_bits4, this)[offset(index)] |= getBitMask(index);
 	}
 	get(index) {
-		return toBit(_classPrivateFieldGet2(_bits3, this)[offset(index)] >>> getBitOffset(index));
+		return toBit(_classPrivateFieldGet2(_bits4, this)[offset(index)] >>> getBitOffset(index));
 	}
 	xor(mask) {
-		const bits = _classPrivateFieldGet2(_bits3, this);
-		const maskBits = _classPrivateFieldGet2(_bits3, mask);
-		const length = Math.min(_classPrivateFieldGet2(_length, this), _classPrivateFieldGet2(_length, mask));
+		const bits = _classPrivateFieldGet2(_bits4, this);
+		const maskBits = _classPrivateFieldGet2(_bits4, mask);
+		const length = Math.min(bits.length, maskBits.length);
 		for (let i = 0; i < length; i++) bits[i] ^= maskBits[i];
 	}
 	append(value, length = 1) {
@@ -1929,15 +2063,15 @@ var BitArray = (_length = /* @__PURE__ */ new WeakMap(), _bits3 = /* @__PURE__ *
 		}
 	}
 	clear() {
-		_classPrivateFieldGet2(_bits3, this).fill(0);
+		_classPrivateFieldGet2(_bits4, this).fill(0);
 	}
 });
 function _alloc(length) {
-	const bits = _classPrivateFieldGet2(_bits3, this);
+	const bits = _classPrivateFieldGet2(_bits4, this);
 	if (length > bits.length * 32) {
-		const array = makeArray(Math.ceil(length / LOAD_FACTOR));
-		array.set(bits);
-		_classPrivateFieldSet2(_bits3, this, array);
+		const next = makeArray(Math.ceil(length / LOAD_FACTOR));
+		next.set(bits);
+		_classPrivateFieldSet2(_bits4, this, next);
 	}
 	_classPrivateFieldSet2(_length, this, length);
 }
@@ -1945,7 +2079,7 @@ function _alloc(length) {
 * @module QRCode
 * @package @nuintun/qrcode
 * @license MIT
-* @version 5.0.3
+* @version 5.1.0
 * @author nuintun <nuintun@qq.com>
 * @description A pure JavaScript QRCode encode and decode library.
 * @see https://github.com/nuintun/qrcode#readme
@@ -1977,7 +2111,7 @@ var ByteMatrix = (_size3 = /* @__PURE__ */ new WeakMap(), _bytes = /* @__PURE__ 
 * @module QRCode
 * @package @nuintun/qrcode
 * @license MIT
-* @version 5.0.3
+* @version 5.1.0
 * @author nuintun <nuintun@qq.com>
 * @description A pure JavaScript QRCode encode and decode library.
 * @see https://github.com/nuintun/qrcode#readme
@@ -2250,7 +2384,7 @@ function buildMatrix(codewords, version, ecLevel, mask) {
 * @module QRCode
 * @package @nuintun/qrcode
 * @license MIT
-* @version 5.0.3
+* @version 5.1.0
 * @author nuintun <nuintun@qq.com>
 * @description A pure JavaScript QRCode encode and decode library.
 * @see https://github.com/nuintun/qrcode#readme
@@ -2276,7 +2410,7 @@ var BlockPair = (_ecCodewords = /* @__PURE__ */ new WeakMap(), _dataCodewords = 
 * @module QRCode
 * @package @nuintun/qrcode
 * @license MIT
-* @version 5.0.3
+* @version 5.1.0
 * @author nuintun <nuintun@qq.com>
 * @description A pure JavaScript QRCode encode and decode library.
 * @see https://github.com/nuintun/qrcode#readme
@@ -2298,7 +2432,19 @@ function buildGenerator(field, generators, degree) {
 	}
 	return generators[degree];
 }
-var Encoder$1 = (_field2 = /* @__PURE__ */ new WeakMap(), _generators = /* @__PURE__ */ new WeakMap(), class {
+/**
+* @module QRCode
+* @package @nuintun/qrcode
+* @license MIT
+* @version 5.1.0
+* @author nuintun <nuintun@qq.com>
+* @description A pure JavaScript QRCode encode and decode library.
+* @see https://github.com/nuintun/qrcode#readme
+*/
+/**
+* @module encoder
+*/
+var REED_SOLOMON = new (_field2 = /* @__PURE__ */ new WeakMap(), _generators = /* @__PURE__ */ new WeakMap(), class {
 	constructor(field = QR_CODE_FIELD_256) {
 		_classPrivateFieldInitSpec(this, _field2, void 0);
 		_classPrivateFieldInitSpec(this, _generators, void 0);
@@ -2316,24 +2462,12 @@ var Encoder$1 = (_field2 = /* @__PURE__ */ new WeakMap(), _generators = /* @__PU
 		received.fill(0, dataBytes, zeroCoefficientsOffset);
 		received.set(coefficients, zeroCoefficientsOffset);
 	}
-});
-/**
-* @module QRCode
-* @package @nuintun/qrcode
-* @license MIT
-* @version 5.0.3
-* @author nuintun <nuintun@qq.com>
-* @description A pure JavaScript QRCode encode and decode library.
-* @see https://github.com/nuintun/qrcode#readme
-*/
-/**
-* @module encoder
-*/
+})();
 function generateECCodewords(codewords, numECCodewords) {
 	const numDataCodewords = codewords.length;
 	const buffer = new Int32Array(numDataCodewords + numECCodewords);
 	buffer.set(codewords);
-	new Encoder$1().encode(buffer, numECCodewords);
+	REED_SOLOMON.encode(buffer, numECCodewords);
 	return new Uint8Array(buffer.subarray(numDataCodewords));
 }
 function injectECCodewords(bits, { ecBlocks, numECCodewordsPerBlock }) {
@@ -2409,7 +2543,15 @@ function willFit(numInputBits, version, ecLevel) {
 	return ecBlocks.numTotalDataCodewords >= numInputCodewords;
 }
 function chooseVersion(numInputBits, ecLevel) {
-	for (const version of VERSIONS) if (willFit(numInputBits, version, ecLevel)) return version;
+	const { length } = VERSIONS;
+	let left = 0;
+	let right = length;
+	while (left < right) {
+		const middle = left + right >>> 1;
+		if (willFit(numInputBits, VERSIONS[middle], ecLevel)) right = middle;
+		else left = middle + 1;
+	}
+	if (left < length) return VERSIONS[left];
 	throw new Error("data too big for all versions");
 }
 function calculateBitsNeeded(segmentBlocks, version) {
@@ -2439,7 +2581,53 @@ function chooseBestMaskAndMatrix(codewords, version, ecLevel) {
 * @module QRCode
 * @package @nuintun/qrcode
 * @license MIT
-* @version 5.0.3
+* @version 5.1.0
+* @author nuintun <nuintun@qq.com>
+* @description A pure JavaScript QRCode encode and decode library.
+* @see https://github.com/nuintun/qrcode#readme
+*/
+/**
+* @module base64
+*/
+var BASE64_CODES = Array.from("ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/", (char) => char.charCodeAt(0));
+/**
+* Encodes bytes into a Base64 string.
+*/
+function toBase64(bytes) {
+	if (bytes.toBase64 != null) return bytes.toBase64();
+	let offset = 0;
+	let base64 = "";
+	let byteOffset = 0;
+	const chunkSize = 8192;
+	const { fromCharCode } = String;
+	const byteLength = bytes.length;
+	const codes = new Array(Math.ceil(byteLength / 3) * 4);
+	while (byteOffset + 2 < byteLength) {
+		const byte1 = bytes[byteOffset++];
+		const byte2 = bytes[byteOffset++];
+		const byte3 = bytes[byteOffset++];
+		codes[offset++] = BASE64_CODES[byte1 >>> 2];
+		codes[offset++] = BASE64_CODES[(byte1 & 3) << 4 | byte2 >>> 4];
+		codes[offset++] = BASE64_CODES[(byte2 & 15) << 2 | byte3 >>> 6];
+		codes[offset++] = BASE64_CODES[byte3 & 63];
+	}
+	if (byteOffset < byteLength) {
+		const byte1 = bytes[byteOffset++];
+		const hasByte2 = byteOffset < byteLength;
+		const byte2 = hasByte2 ? bytes[byteOffset] : 0;
+		codes[offset++] = BASE64_CODES[byte1 >>> 2];
+		codes[offset++] = BASE64_CODES[(byte1 & 3) << 4 | byte2 >>> 4];
+		codes[offset++] = hasByte2 ? BASE64_CODES[(byte2 & 15) << 2] : 61;
+		codes[offset++] = 61;
+	}
+	for (let i = 0; i < offset; i += chunkSize) base64 += fromCharCode(...codes.slice(i, Math.min(i + chunkSize, offset)));
+	return base64;
+}
+/**
+* @module QRCode
+* @package @nuintun/qrcode
+* @license MIT
+* @version 5.1.0
 * @author nuintun <nuintun@qq.com>
 * @description A pure JavaScript QRCode encode and decode library.
 * @see https://github.com/nuintun/qrcode#readme
@@ -2451,26 +2639,26 @@ function chooseBestMaskAndMatrix(codewords, version, ecLevel) {
 var MAX_CODE = 4095;
 /**
 * A dict contains codes defined during LZW compression. It's a mapping from a string
-* of pixels to the code that represents it. The codes are stored in a trie which is
-* represented as a map. Codes may be up to 12 bits. The size of the codebook is always
-* the minimum power of 2 needed to represent all the codes and automatically increases
-* as new codes are defined.
+* of pixels to the code that represents it. The codes are stored in a flat table
+* indexed by `(code << depth) | index`. Codes may be up to 12 bits. The size of the
+* codebook is always the minimum power of 2 needed to represent all the codes and
+* automatically increases as new codes are defined. A table value of 0 means the
+* entry is unused (stored codes are always >= eof + 1).
 */
-var Dict = (_bof = /* @__PURE__ */ new WeakMap(), _eof = /* @__PURE__ */ new WeakMap(), _bits4 = /* @__PURE__ */ new WeakMap(), _depth = /* @__PURE__ */ new WeakMap(), _size4 = /* @__PURE__ */ new WeakMap(), _unused = /* @__PURE__ */ new WeakMap(), _codes = /* @__PURE__ */ new WeakMap(), class {
+var Dict = (_bof = /* @__PURE__ */ new WeakMap(), _eof = /* @__PURE__ */ new WeakMap(), _bits5 = /* @__PURE__ */ new WeakMap(), _depth = /* @__PURE__ */ new WeakMap(), _unused = /* @__PURE__ */ new WeakMap(), _table = /* @__PURE__ */ new WeakMap(), class {
 	constructor(depth) {
 		_classPrivateFieldInitSpec(this, _bof, void 0);
 		_classPrivateFieldInitSpec(this, _eof, void 0);
-		_classPrivateFieldInitSpec(this, _bits4, void 0);
+		_classPrivateFieldInitSpec(this, _bits5, void 0);
 		_classPrivateFieldInitSpec(this, _depth, void 0);
-		_classPrivateFieldInitSpec(this, _size4, void 0);
 		_classPrivateFieldInitSpec(this, _unused, void 0);
-		_classPrivateFieldInitSpec(this, _codes, void 0);
-		const bof = 1 << depth;
-		const eof = bof + 1;
-		_classPrivateFieldSet2(_bof, this, bof);
-		_classPrivateFieldSet2(_eof, this, eof);
+		_classPrivateFieldInitSpec(this, _table, void 0);
 		_classPrivateFieldSet2(_depth, this, depth);
-		this.reset();
+		_classPrivateFieldSet2(_bits5, this, depth + 1);
+		_classPrivateFieldSet2(_bof, this, 1 << depth);
+		_classPrivateFieldSet2(_eof, this, _classPrivateFieldGet2(_bof, this) + 1);
+		_classPrivateFieldSet2(_unused, this, _classPrivateFieldGet2(_eof, this) + 1);
+		_classPrivateFieldSet2(_table, this, new Uint16Array(4096 << depth));
 	}
 	get bof() {
 		return _classPrivateFieldGet2(_bof, this);
@@ -2479,303 +2667,270 @@ var Dict = (_bof = /* @__PURE__ */ new WeakMap(), _eof = /* @__PURE__ */ new Wea
 		return _classPrivateFieldGet2(_eof, this);
 	}
 	get bits() {
-		return _classPrivateFieldGet2(_bits4, this);
+		return _classPrivateFieldGet2(_bits5, this);
 	}
 	get depth() {
 		return _classPrivateFieldGet2(_depth, this);
 	}
 	reset() {
-		const bits = _classPrivateFieldGet2(_depth, this) + 1;
-		_classPrivateFieldSet2(_bits4, this, bits);
-		_classPrivateFieldSet2(_size4, this, 1 << bits);
-		_classPrivateFieldSet2(_codes, this, /* @__PURE__ */ new Map());
+		_classPrivateFieldSet2(_bits5, this, _classPrivateFieldGet2(_depth, this) + 1);
 		_classPrivateFieldSet2(_unused, this, _classPrivateFieldGet2(_eof, this) + 1);
+		_classPrivateFieldGet2(_table, this).fill(0);
 	}
 	add(code, index) {
+		var _this$bits;
 		let unused = _classPrivateFieldGet2(_unused, this);
 		if (unused > MAX_CODE) return false;
-		_classPrivateFieldGet2(_codes, this).set(code << 8 | index, unused++);
-		let bits = _classPrivateFieldGet2(_bits4, this);
-		let size = _classPrivateFieldGet2(_size4, this);
-		if (unused > size) size = 1 << ++bits;
-		_classPrivateFieldSet2(_bits4, this, bits);
-		_classPrivateFieldSet2(_size4, this, size);
-		_classPrivateFieldSet2(_unused, this, unused);
+		_classPrivateFieldGet2(_table, this)[code << _classPrivateFieldGet2(_depth, this) | index] = unused;
+		_classPrivateFieldSet2(_unused, this, ++unused);
+		if (unused > 1 << _classPrivateFieldGet2(_bits5, this)) _classPrivateFieldSet2(_bits5, this, (_this$bits = _classPrivateFieldGet2(_bits5, this), _this$bits++, _this$bits));
 		return true;
 	}
 	get(code, index) {
-		return _classPrivateFieldGet2(_codes, this).get(code << 8 | index);
+		return _classPrivateFieldGet2(_table, this)[code << _classPrivateFieldGet2(_depth, this) | index];
 	}
 });
 /**
 * @module QRCode
 * @package @nuintun/qrcode
 * @license MIT
-* @version 5.0.3
+* @version 5.1.0
 * @author nuintun <nuintun@qq.com>
 * @description A pure JavaScript QRCode encode and decode library.
 * @see https://github.com/nuintun/qrcode#readme
 */
 /**
-* @module DictStream
+* @module LzwWriter
 * @see https://github.com/google/dart-gif-encoder
 */
-var DictStream = (_bits5 = /* @__PURE__ */ new WeakMap(), _dict = /* @__PURE__ */ new WeakMap(), _buffer = /* @__PURE__ */ new WeakMap(), _bytes2 = /* @__PURE__ */ new WeakMap(), class {
-	constructor(dict) {
-		_classPrivateFieldInitSpec(this, _bits5, 0);
-		_classPrivateFieldInitSpec(this, _dict, void 0);
+var BLOCK_SIZE = 255;
+/**
+* Packs LZW codes of `dict.bits` width into bytes (little endian bit order),
+* then writes them out as GIF data sub-blocks on `stream`.
+*/
+var LzwWriter = (_bits6 = /* @__PURE__ */ new WeakMap(), _size4 = /* @__PURE__ */ new WeakMap(), _buffer = /* @__PURE__ */ new WeakMap(), _dict = /* @__PURE__ */ new WeakMap(), _stream = /* @__PURE__ */ new WeakMap(), _block = /* @__PURE__ */ new WeakMap(), _Class_brand = /* @__PURE__ */ new WeakSet(), class {
+	constructor(dict, stream) {
+		_classPrivateMethodInitSpec(this, _Class_brand);
+		_classPrivateFieldInitSpec(this, _bits6, 0);
+		_classPrivateFieldInitSpec(this, _size4, 0);
 		_classPrivateFieldInitSpec(this, _buffer, 0);
-		_classPrivateFieldInitSpec(this, _bytes2, []);
+		_classPrivateFieldInitSpec(this, _dict, void 0);
+		_classPrivateFieldInitSpec(this, _stream, void 0);
+		_classPrivateFieldInitSpec(this, _block, new Uint8Array(BLOCK_SIZE));
 		_classPrivateFieldSet2(_dict, this, dict);
+		_classPrivateFieldSet2(_stream, this, stream);
+		stream.writeByte(dict.depth);
 	}
 	write(code) {
-		let bits = _classPrivateFieldGet2(_bits5, this);
+		let bits = _classPrivateFieldGet2(_bits6, this);
 		let buffer = _classPrivateFieldGet2(_buffer, this) | code << bits;
 		bits += _classPrivateFieldGet2(_dict, this).bits;
-		const bytes = _classPrivateFieldGet2(_bytes2, this);
 		while (bits >= 8) {
-			bytes.push(buffer & 255);
-			buffer >>= 8;
+			_assertClassBrand(_Class_brand, this, _push).call(this, buffer);
+			buffer >>>= 8;
 			bits -= 8;
 		}
-		_classPrivateFieldSet2(_bits5, this, bits);
+		_classPrivateFieldSet2(_bits6, this, bits);
 		_classPrivateFieldSet2(_buffer, this, buffer);
 	}
-	pipe(stream) {
-		const bytes = _classPrivateFieldGet2(_bytes2, this);
-		if (_classPrivateFieldGet2(_bits5, this) > 0) bytes.push(_classPrivateFieldGet2(_buffer, this));
-		stream.writeByte(_classPrivateFieldGet2(_dict, this).depth);
-		const { length } = bytes;
-		for (let i = 0; i < length;) {
-			const remain = length - i;
-			if (remain >= 255) {
-				stream.writeByte(255);
-				stream.writeBytes(bytes, i, 255);
-				i += 255;
-			} else {
-				stream.writeByte(remain);
-				stream.writeBytes(bytes, i, remain);
-				i = length;
-			}
-		}
-		stream.writeByte(0);
+	finish() {
+		if (_classPrivateFieldGet2(_bits6, this) > 0) _assertClassBrand(_Class_brand, this, _push).call(this, _classPrivateFieldGet2(_buffer, this));
+		if (_classPrivateFieldGet2(_size4, this) > 0) _assertClassBrand(_Class_brand, this, _flush).call(this);
+		_classPrivateFieldGet2(_stream, this).writeByte(0);
 	}
 });
+function _push(value) {
+	var _this$size, _this$size2;
+	_classPrivateFieldGet2(_block, this)[_classPrivateFieldSet2(_size4, this, (_this$size = _classPrivateFieldGet2(_size4, this), _this$size2 = _this$size++, _this$size)), _this$size2] = value & 255;
+	if (_classPrivateFieldGet2(_size4, this) >= BLOCK_SIZE) _assertClassBrand(_Class_brand, this, _flush).call(this);
+}
+function _flush() {
+	_classPrivateFieldGet2(_stream, this).writeByte(_classPrivateFieldGet2(_size4, this));
+	_classPrivateFieldGet2(_stream, this).writeBytes(_classPrivateFieldGet2(_block, this), 0, _classPrivateFieldGet2(_size4, this));
+	_classPrivateFieldSet2(_size4, this, 0);
+}
 /**
 * @module QRCode
 * @package @nuintun/qrcode
 * @license MIT
-* @version 5.0.3
+* @version 5.1.0
 * @author nuintun <nuintun@qq.com>
 * @description A pure JavaScript QRCode encode and decode library.
 * @see https://github.com/nuintun/qrcode#readme
 */
 /**
 * @module index
-* @see https://github.com/google/dart-gif-encoder
 */
-function compress(pixels, depth, stream) {
+/**
+* LZW-compresses a scaled image with an optional unscaled margin.
+*/
+function compress(pixels, width, height, depth, scale, margin, stream) {
+	let code = -1;
 	const dict = new Dict(depth);
-	const buffer = new DictStream(dict);
-	buffer.write(dict.bof);
-	if (pixels.length > 0) {
-		let code = pixels[0];
-		const { length } = pixels;
-		for (let i = 1; i < length; i++) {
-			const pixelIndex = pixels[i];
-			const nextCode = dict.get(code, pixelIndex);
-			if (nextCode != null) code = nextCode;
+	const lzw = new LzwWriter(dict, stream);
+	const outputWidth = width * scale + margin * 2;
+	const writePixel = (index) => {
+		if (code < 0) code = index;
+		else {
+			const nextCode = dict.get(code, index);
+			if (nextCode !== 0) code = nextCode;
 			else {
-				buffer.write(code);
-				if (!dict.add(code, pixelIndex)) {
-					buffer.write(dict.bof);
+				lzw.write(code);
+				if (!dict.add(code, index)) {
+					lzw.write(dict.bof);
 					dict.reset();
 				}
-				code = pixelIndex;
+				code = index;
 			}
 		}
-		buffer.write(code);
+	};
+	const writeMargin = (width, height) => {
+		const length = width * height;
+		for (let i = 0; i < length; i++) writePixel(0);
+	};
+	lzw.write(dict.bof);
+	writeMargin(outputWidth, margin);
+	for (let y = 0; y < height; y++) {
+		const offset = y * width;
+		for (let repeatY = 0; repeatY < scale; repeatY++) {
+			writeMargin(margin, 1);
+			for (let x = 0; x < width; x++) {
+				const index = pixels[offset + x];
+				for (let repeatX = 0; repeatX < scale; repeatX++) writePixel(index);
+			}
+			writeMargin(margin, 1);
+		}
 	}
-	buffer.write(dict.eof);
-	buffer.pipe(stream);
+	writeMargin(outputWidth, margin);
+	if (code >= 0) lzw.write(code);
+	lzw.write(dict.eof);
+	lzw.finish();
 }
 /**
 * @module QRCode
 * @package @nuintun/qrcode
 * @license MIT
-* @version 5.0.3
+* @version 5.1.0
 * @author nuintun <nuintun@qq.com>
 * @description A pure JavaScript QRCode encode and decode library.
 * @see https://github.com/nuintun/qrcode#readme
 */
 /**
-* @module ByteStream
+* @module GifWriter
 */
-var ByteStream = (_bytes3 = /* @__PURE__ */ new WeakMap(), class {
+var GifWriter = (_length2 = /* @__PURE__ */ new WeakMap(), _bytes2 = /* @__PURE__ */ new WeakMap(), _Class_brand2 = /* @__PURE__ */ new WeakSet(), class {
 	constructor() {
-		_classPrivateFieldInitSpec(this, _bytes3, []);
+		_classPrivateMethodInitSpec(this, _Class_brand2);
+		_classPrivateFieldInitSpec(this, _length2, 0);
+		_classPrivateFieldInitSpec(this, _bytes2, /* @__PURE__ */ new Uint8Array(4096));
 	}
 	get bytes() {
-		return _classPrivateFieldGet2(_bytes3, this);
+		return _classPrivateFieldGet2(_bytes2, this).subarray(0, _classPrivateFieldGet2(_length2, this));
 	}
 	writeByte(value) {
-		_classPrivateFieldGet2(_bytes3, this).push(value & 255);
+		var _this$length, _this$length2;
+		_assertClassBrand(_Class_brand2, this, _alloc2).call(this, 1);
+		_classPrivateFieldGet2(_bytes2, this)[_classPrivateFieldSet2(_length2, this, (_this$length = _classPrivateFieldGet2(_length2, this), _this$length2 = _this$length++, _this$length)), _this$length2] = value;
 	}
 	writeInt16(value) {
-		_classPrivateFieldGet2(_bytes3, this).push(value & 255, value >> 8 & 255);
+		var _this$length3, _this$length4, _this$length5, _this$length6;
+		_assertClassBrand(_Class_brand2, this, _alloc2).call(this, 2);
+		const bytes = _classPrivateFieldGet2(_bytes2, this);
+		bytes[_classPrivateFieldSet2(_length2, this, (_this$length3 = _classPrivateFieldGet2(_length2, this), _this$length4 = _this$length3++, _this$length3)), _this$length4] = value;
+		bytes[_classPrivateFieldSet2(_length2, this, (_this$length5 = _classPrivateFieldGet2(_length2, this), _this$length6 = _this$length5++, _this$length5)), _this$length6] = value >> 8;
 	}
-	writeBytes(bytes, offset = 0, length = bytes.length) {
-		const buffer = _classPrivateFieldGet2(_bytes3, this);
-		for (let i = 0; i < length; i++) buffer.push(bytes[offset + i] & 255);
+	writeBytes(source, offset = 0, length = source.length - offset) {
+		_assertClassBrand(_Class_brand2, this, _alloc2).call(this, length);
+		_classPrivateFieldGet2(_bytes2, this).set(source.subarray(offset, offset + length), _classPrivateFieldGet2(_length2, this));
+		_classPrivateFieldSet2(_length2, this, _classPrivateFieldGet2(_length2, this) + length);
 	}
 });
-/**
-* @module QRCode
-* @package @nuintun/qrcode
-* @license MIT
-* @version 5.0.3
-* @author nuintun <nuintun@qq.com>
-* @description A pure JavaScript QRCode encode and decode library.
-* @see https://github.com/nuintun/qrcode#readme
-*/
-/**
-* @module Base64Stream
-*/
-var { fromCharCode } = String;
-function encode$2(byte) {
-	byte &= 63;
-	if (byte >= 0) {
-		if (byte < 26) return 65 + byte;
-		else if (byte < 52) return 97 + (byte - 26);
-		else if (byte < 62) return 48 + (byte - 52);
-		else if (byte === 62) return 43;
-		else if (byte === 63) return 47;
+function _alloc2(size) {
+	const bytes = _classPrivateFieldGet2(_bytes2, this);
+	const length = _classPrivateFieldGet2(_length2, this);
+	const needed = length + size;
+	const byteLength = bytes.length;
+	if (needed > byteLength) {
+		const capacity = Math.max(byteLength * 2, needed);
+		const next = new Uint8Array(capacity);
+		next.set(bytes.subarray(0, length));
+		_classPrivateFieldSet2(_bytes2, this, next);
 	}
-	throw new Error(`illegal char: ${fromCharCode(byte)}`);
 }
-var Base64Stream = (_bits6 = /* @__PURE__ */ new WeakMap(), _buffer2 = /* @__PURE__ */ new WeakMap(), _length2 = /* @__PURE__ */ new WeakMap(), _stream = /* @__PURE__ */ new WeakMap(), class {
-	constructor() {
-		_classPrivateFieldInitSpec(this, _bits6, 0);
-		_classPrivateFieldInitSpec(this, _buffer2, 0);
-		_classPrivateFieldInitSpec(this, _length2, 0);
-		_classPrivateFieldInitSpec(this, _stream, new ByteStream());
-	}
-	get bytes() {
-		return _classPrivateFieldGet2(_stream, this).bytes;
-	}
-	write(byte) {
-		var _this$length;
-		let bits = _classPrivateFieldGet2(_bits6, this) + 8;
-		const stream = _classPrivateFieldGet2(_stream, this);
-		const buffer = _classPrivateFieldGet2(_buffer2, this) << 8 | byte & 255;
-		while (bits >= 6) {
-			stream.writeByte(encode$2(buffer >>> bits - 6));
-			bits -= 6;
-		}
-		_classPrivateFieldSet2(_length2, this, (_this$length = _classPrivateFieldGet2(_length2, this), _this$length++, _this$length));
-		_classPrivateFieldSet2(_bits6, this, bits);
-		_classPrivateFieldSet2(_buffer2, this, buffer);
-	}
-	close() {
-		const bits = _classPrivateFieldGet2(_bits6, this);
-		const stream = _classPrivateFieldGet2(_stream, this);
-		if (bits > 0) {
-			stream.writeByte(encode$2(_classPrivateFieldGet2(_buffer2, this) << 6 - bits));
-			_classPrivateFieldSet2(_bits6, this, 0);
-			_classPrivateFieldSet2(_buffer2, this, 0);
-		}
-		const length = _classPrivateFieldGet2(_length2, this);
-		if (length % 3 != 0) {
-			const pad = 3 - length % 3;
-			for (let i = 0; i < pad; i++) stream.writeByte(61);
-		}
-	}
-});
 /**
 * @module QRCode
 * @package @nuintun/qrcode
 * @license MIT
-* @version 5.0.3
+* @version 5.1.0
 * @author nuintun <nuintun@qq.com>
 * @description A pure JavaScript QRCode encode and decode library.
 * @see https://github.com/nuintun/qrcode#readme
 */
 /**
-* @module GIFImage
+* @module GifImage
 */
-var GIFImage = (_width = /* @__PURE__ */ new WeakMap(), _height = /* @__PURE__ */ new WeakMap(), _foreground = /* @__PURE__ */ new WeakMap(), _background = /* @__PURE__ */ new WeakMap(), _pixels = /* @__PURE__ */ new WeakMap(), _Class_brand = /* @__PURE__ */ new WeakSet(), class {
-	constructor(width, height, { foreground = [
-		0,
-		0,
-		0
-	], background = [
+var LOGICAL_SCREEN_PREFIX = Uint8Array.of(128, 0, 0);
+var GIF_SIGNATURE = Uint8Array.of(71, 73, 70, 56, 57, 97);
+/**
+* A single-frame GIF89a encoder with a fixed two-color palette: index 0 for
+* the background and index 1 for the foreground. Pixel data is stored at the
+* original image size and expanded during LZW compression.
+*/
+var GifImage = (_scale = /* @__PURE__ */ new WeakMap(), _width2 = /* @__PURE__ */ new WeakMap(), _height2 = /* @__PURE__ */ new WeakMap(), _margin = /* @__PURE__ */ new WeakMap(), _background = /* @__PURE__ */ new WeakMap(), _foreground = /* @__PURE__ */ new WeakMap(), _pixels = /* @__PURE__ */ new WeakMap(), _Class_brand3 = /* @__PURE__ */ new WeakSet(), class {
+	constructor(width, height, { scale = 1, margin = 0, background = [
 		255,
 		255,
 		255
+	], foreground = [
+		0,
+		0,
+		0
 	] } = {}) {
-		_classPrivateMethodInitSpec(this, _Class_brand);
-		_classPrivateFieldInitSpec(this, _width, void 0);
-		_classPrivateFieldInitSpec(this, _height, void 0);
-		_classPrivateFieldInitSpec(this, _foreground, void 0);
+		_classPrivateMethodInitSpec(this, _Class_brand3);
+		_classPrivateFieldInitSpec(this, _scale, void 0);
+		_classPrivateFieldInitSpec(this, _width2, void 0);
+		_classPrivateFieldInitSpec(this, _height2, void 0);
+		_classPrivateFieldInitSpec(this, _margin, void 0);
 		_classPrivateFieldInitSpec(this, _background, void 0);
-		_classPrivateFieldInitSpec(this, _pixels, []);
-		_classPrivateFieldSet2(_width, this, width);
-		_classPrivateFieldSet2(_height, this, height);
-		_classPrivateFieldSet2(_foreground, this, foreground);
+		_classPrivateFieldInitSpec(this, _foreground, void 0);
+		_classPrivateFieldInitSpec(this, _pixels, void 0);
+		_classPrivateFieldSet2(_scale, this, scale);
+		_classPrivateFieldSet2(_width2, this, width);
+		_classPrivateFieldSet2(_height2, this, height);
+		_classPrivateFieldSet2(_margin, this, margin);
 		_classPrivateFieldSet2(_background, this, background);
+		_classPrivateFieldSet2(_foreground, this, foreground);
+		_classPrivateFieldSet2(_pixels, this, new Uint8Array(width * height));
 	}
-	set(x, y, color) {
-		_classPrivateFieldGet2(_pixels, this)[y * _classPrivateFieldGet2(_width, this) + x] = color;
+	setPixel(x, y, index) {
+		_classPrivateFieldGet2(_pixels, this)[y * _classPrivateFieldGet2(_width2, this) + x] = index;
 	}
 	toDataURL() {
-		const bytes = _assertClassBrand(_Class_brand, this, _encode).call(this);
-		const stream = new Base64Stream();
-		for (const byte of bytes) stream.write(byte);
-		stream.close();
-		const base64 = stream.bytes;
-		let url = "data:image/gif;base64,";
-		for (const byte of base64) url += fromCharCode(byte);
-		return url;
+		return "data:image/gif;base64," + toBase64(_assertClassBrand(_Class_brand3, this, _encode).call(this));
 	}
 });
 function _encode() {
-	const width = _classPrivateFieldGet2(_width, this);
-	const height = _classPrivateFieldGet2(_height, this);
-	const stream = new ByteStream();
+	const scale = _classPrivateFieldGet2(_scale, this);
+	const width = _classPrivateFieldGet2(_width2, this);
+	const height = _classPrivateFieldGet2(_height2, this);
+	const margin = _classPrivateFieldGet2(_margin, this);
+	const stream = new GifWriter();
 	const background = _classPrivateFieldGet2(_background, this);
 	const foreground = _classPrivateFieldGet2(_foreground, this);
-	stream.writeBytes([
-		71,
-		73,
-		70,
-		56,
-		57,
-		97
-	]);
-	stream.writeInt16(width);
-	stream.writeInt16(height);
-	stream.writeBytes([
-		128,
-		0,
-		0
-	]);
-	stream.writeBytes([
-		background[0],
-		background[1],
-		background[2]
-	]);
-	stream.writeBytes([
-		foreground[0],
-		foreground[1],
-		foreground[2]
-	]);
+	const outputWidth = width * scale + margin * 2;
+	const outputHeight = height * scale + margin * 2;
+	stream.writeBytes(GIF_SIGNATURE);
+	stream.writeInt16(outputWidth);
+	stream.writeInt16(outputHeight);
+	stream.writeBytes(LOGICAL_SCREEN_PREFIX);
+	stream.writeBytes(Uint8Array.of(...background, ...foreground));
 	stream.writeByte(44);
 	stream.writeInt16(0);
 	stream.writeInt16(0);
-	stream.writeInt16(width);
-	stream.writeInt16(height);
+	stream.writeInt16(outputWidth);
+	stream.writeInt16(outputHeight);
 	stream.writeByte(0);
-	compress(_classPrivateFieldGet2(_pixels, this), 2, stream);
+	compress(_classPrivateFieldGet2(_pixels, this), width, height, 2, scale, margin, stream);
 	stream.writeByte(59);
 	return stream.bytes;
 }
@@ -2783,7 +2938,7 @@ function _encode() {
 * @module QRCode
 * @package @nuintun/qrcode
 * @license MIT
-* @version 5.0.3
+* @version 5.1.0
 * @author nuintun <nuintun@qq.com>
 * @description A pure JavaScript QRCode encode and decode library.
 * @see https://github.com/nuintun/qrcode#readme
@@ -2839,32 +2994,26 @@ var Encoded = (_mask = /* @__PURE__ */ new WeakMap(), _level2 = /* @__PURE__ */ 
 		if (x < 0 || y < 0 || x >= size || y >= size) throw new Error(`illegal coordinate: [${x}, ${y}]`);
 		return _classPrivateFieldGet2(_matrix, this).get(x, y);
 	}
-	/**
-	* @method toDataURL
-	* @param moduleSize The size of one qrcode module
-	* @param options Set rest options of gif, like margin, foreground and background.
-	*/
-	toDataURL(moduleSize = 2, { margin = moduleSize * 4, ...colors } = {}) {
-		moduleSize = Math.max(1, moduleSize >> 0);
+	toDataURL(moduleSize = 2, { background, foreground, margin = moduleSize * 4 } = {}) {
 		margin = Math.max(0, margin >> 0);
+		moduleSize = Math.max(1, moduleSize >> 0);
 		const matrix = _classPrivateFieldGet2(_matrix, this);
 		const matrixSize = matrix.size;
-		const size = moduleSize * matrixSize + margin * 2;
-		const gif = new GIFImage(size, size, colors);
-		const max = size - margin;
-		for (let y = 0; y < size; y++) for (let x = 0; x < size; x++) if (x >= margin && x < max && y >= margin && y < max) {
-			const offsetX = toInt32((x - margin) / moduleSize);
-			const offsetY = toInt32((y - margin) / moduleSize);
-			gif.set(x, y, matrix.get(offsetX, offsetY));
-		} else gif.set(x, y, 0);
-		return gif.toDataURL();
+		const image = new GifImage(matrixSize, matrixSize, {
+			margin,
+			background,
+			foreground,
+			scale: moduleSize
+		});
+		for (let y = 0; y < matrixSize; y++) for (let x = 0; x < matrixSize; x++) if (matrix.get(x, y) !== 0) image.setPixel(x, y, 1);
+		return image.toDataURL();
 	}
 });
 /**
 * @module QRCode
 * @package @nuintun/qrcode
 * @license MIT
-* @version 5.0.3
+* @version 5.1.0
 * @author nuintun <nuintun@qq.com>
 * @description A pure JavaScript QRCode encode and decode library.
 * @see https://github.com/nuintun/qrcode#readme
@@ -2912,7 +3061,7 @@ function assertVersion(version) {
 * @module QRCode
 * @package @nuintun/qrcode
 * @license MIT
-* @version 5.0.3
+* @version 5.1.0
 * @author nuintun <nuintun@qq.com>
 * @description A pure JavaScript QRCode encode and decode library.
 * @see https://github.com/nuintun/qrcode#readme
@@ -2936,7 +3085,7 @@ var Encoder = (_hints = /* @__PURE__ */ new WeakMap(), _level3 = /* @__PURE__ */
 	* @constructor
 	* @param options The options of encoder.
 	*/
-	constructor({ hints = {}, level = "L", version = "Auto", encode: encode$1$1 = encode$1 } = {}) {
+	constructor({ hints = {}, level = "L", version = "Auto", encode: encode$1 = encode$2 } = {}) {
 		_classPrivateFieldInitSpec(this, _hints, void 0);
 		_classPrivateFieldInitSpec(this, _level3, void 0);
 		_classPrivateFieldInitSpec(this, _encode2, void 0);
@@ -2945,7 +3094,7 @@ var Encoder = (_hints = /* @__PURE__ */ new WeakMap(), _level3 = /* @__PURE__ */
 		assertLevel(level);
 		assertVersion(version);
 		_classPrivateFieldSet2(_hints, this, hints);
-		_classPrivateFieldSet2(_encode2, this, encode$1$1);
+		_classPrivateFieldSet2(_encode2, this, encode$1);
 		_classPrivateFieldSet2(_version3, this, version);
 		_classPrivateFieldSet2(_level3, this, ECLevel[level]);
 	}
@@ -3008,7 +3157,7 @@ var Encoder = (_hints = /* @__PURE__ */ new WeakMap(), _level3 = /* @__PURE__ */
 * @module QRCode
 * @package @nuintun/qrcode
 * @license MIT
-* @version 5.0.3
+* @version 5.1.0
 * @author nuintun <nuintun@qq.com>
 * @description A pure JavaScript QRCode encode and decode library.
 * @see https://github.com/nuintun/qrcode#readme
@@ -3121,8 +3270,21 @@ function createStructuredAppend(message, options = {}) {
 		return symbol(index, count, parity, part, encoded);
 	});
 }
-/** How many bytes one symbol carries at the cap, found by asking the encoder. */
+var capacities = /* @__PURE__ */ new Map();
+/**
+* How many bytes one symbol carries at the cap. Finding it takes a dozen encodings at that version, many
+* times the work of a short message itself, and it never changes, so each is found once.
+*/
 function capacity(level, version) {
+	const key = `${level}${version}`;
+	const known = capacities.get(key);
+	if (known !== void 0) return known;
+	const found = findCapacity(level, version);
+	capacities.set(key, found);
+	return found;
+}
+/** Found by asking the encoder. */
+function findCapacity(level, version) {
 	const fits = (length) => {
 		try {
 			new Encoder({
