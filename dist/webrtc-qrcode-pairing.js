@@ -3,7 +3,7 @@
 // Description: Exchanges WebRTC offers and answers by carrying them optically as QR codes.
 // By: Hiroya Kubo
 // License: MPL-2.0
-// Version: 0.11.1
+// Version: 0.11.2
 // Package: @kubohiroya/turbowarp-webrtc-qrcode-pairing
 // Repository: https://github.com/kubohiroya/turbowarp-webrtc-qrcode-pairing
 
