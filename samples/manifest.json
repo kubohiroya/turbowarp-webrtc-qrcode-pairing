@@ -9,27 +9,27 @@
         "id": "kubohiroyawebrtc",
         "unsandboxed": true,
         "bundle": "samples/dependencies/turbowarp-webrtc.js",
-        "sha256": "0ae024d4151a8d73f41536fb1380ada4b9f56e13cb57384837416abe3e918b50",
+        "sha256": "bdd317da37f61893a33aeada64208d95945a582357193be0c852fe2d9b619d9d",
         "repository": "https://github.com/kubohiroya/turbowarp-webrtc",
-        "revision": "npm:@kubohiroya/turbowarp-webrtc@0.9.3",
+        "revision": "npm:@kubohiroya/turbowarp-webrtc@0.9.5",
         "license": "MPL-2.0"
       },
       {
         "id": "kubohiroyacamerasource",
         "unsandboxed": true,
         "bundle": "samples/dependencies/camera-source.js",
-        "sha256": "ddbee5467cffc07f3cea8aedb65922287819d445d73cf8f92dc869ca824cc49f",
+        "sha256": "2e027b182f011bd5aa3dc3062bdc4364f81202d29e52996372142e825a3cfa4a",
         "repository": "https://github.com/kubohiroya/turbowarp-camera-source",
-        "revision": "npm:@kubohiroya/turbowarp-camera-source@0.26.2",
+        "revision": "npm:@kubohiroya/turbowarp-camera-source@0.27.1",
         "license": "MPL-2.0"
       },
       {
         "id": "kubohiroyazxing",
         "unsandboxed": true,
         "bundle": "samples/dependencies/zxing.js",
-        "sha256": "8ddb731c86e17d94fe856e6a433ac635161679217d4de4177a8fb39fd6dfec9f",
+        "sha256": "105d83055a1e8cf5356994c7ce00474839b67abd9f9dfe7e1b359cc10235ab70",
         "repository": "https://github.com/kubohiroya/turbowarp-zxing",
-        "revision": "npm:@kubohiroya/turbowarp-zxing@0.12.0",
+        "revision": "npm:@kubohiroya/turbowarp-zxing@0.12.4",
         "license": "MPL-2.0"
       }
     ],
