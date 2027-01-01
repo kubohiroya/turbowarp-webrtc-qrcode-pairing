@@ -159,8 +159,7 @@ say (join (join (current pairing QR part of [pairing-1]) " / ") (pairing QR part
 - 別の交換、別の相手、逆向きのものなら、その連結QRを破棄し、理由を付けて`foreign`と報告します。
 - 集めている連結QRのheaderをまだ読めていない間は、別の連結QRのQRも脇で集め、そのheaderからこの交換の
   ものと分かれば、そちらに入れ替えます。古い投影のQRが1枚写り込んでも、正しいOfferの収集を妨げません。
-- 全QRが揃うと、メッセージをハッシュで検査します。壊れていた連結QRは破棄して`foreign`
-  （`hash-mismatch`）と報告し、表示が続いているQRから集め直します。
+- つなぎ合わせられないQRは破棄し、理由を付けて`foreign`と報告し、表示が続いているQRから集め直します。
 
 読んだペアリング用のQRはすべて報告されるので、アプリは今何が起きたかを担当者に伝えられます。
 
@@ -168,7 +167,7 @@ say (join (join (current pairing QR part of [pairing-1]) " / ") (pairing QR part
 | ----------------------------------- | -------------------------------------- | --------------------------------------------------- |
 | `accepted`                          | まだ届いていなかったQR                 | QR、`2 / 4`                                          |
 | `duplicate`                         | 読み取り済みのQR。何も変わらない       | QR、`2 / 4`                                          |
-| `foreign`                           | この交換では使わず無視したQR           | 理由：`message-mismatch`（別の連結QR）、`stale-exchange`、`peer-mismatch`、`reply-mismatch`、`unexpected-kind`、`hash-mismatch`、`conflicting-part` |
+| `foreign`                           | この交換では使わず無視したQR           | 理由：`message-mismatch`（別の連結QR）、`stale-exchange`、`peer-mismatch`、`reply-mismatch`、`unexpected-kind`、`length-mismatch`、`conflicting-part` |
 
 `pairing QR reads of [SESSION]`は読むたびに1増えるので、スクリプトは前に見た値と比べて新しい結果に
 気づけます。カメラは目の前のQRを1秒に何度も読むので、結果は読むたびのメッセージではなく、書き換わる
@@ -252,8 +251,8 @@ QRのSVGとdata URIを返すブロックは空の文字列を返します。
 | `webrtc-capability-missing` | `turbowarp-webrtc`が無いかv3未満 | 先に読み込む。capability v3が必要 |
 | `qr-decoder-missing` / `camera-unavailable` | `turbowarp-zxing` 0.11.0以降か`turbowarp-camera-source`が無い、またはカメラ取得に失敗 | 先に読み込む。カメラの許可を確認する |
 | `renderer-unavailable` | スプライトに一時skinを設定できない | ステージやクローンではなく通常のスプライトを使う。またはSVGを自分で表示する |
-| `unsupported-protocol` | `twqr/2`ではないメッセージ | 旧版の`twqr/1`か`twmp-qr/1`、または別製品のQR |
-| `hash-mismatch` / `length-mismatch` | QRは揃ったが内容が壊れている | 走査中は連結QRを破棄して読み直す。続くなら誤り訂正レベルを上げる |
+| `unsupported-protocol` | `twqr/3`ではないメッセージ | 旧版の`twqr/1`・`twqr/2`か`twmp-qr/1`、または別製品のQR |
+| `length-mismatch` | QRは揃ったが長さが合わない | 走査中はメッセージを破棄して読み直す。続くなら誤り訂正レベルを上げる |
 | `conflicting-part` | 同じ番号のQRが別内容で届いた | 走査中は連結QRを破棄して読み直す |
 | `too-many-parts` | versionの上限では16枚を超える | versionの上限を上げるか、誤り訂正レベルを下げる |
 | `peer-mismatch` | 別の端末同士を指すQR | 誤った投影を読み取っている |

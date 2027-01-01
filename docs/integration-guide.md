@@ -168,9 +168,8 @@ alone at the default settings, the first few when codes are small or the error c
 - while the header of the sequence being collected has not been read yet, codes of another sequence
   are collected on the side, and a sequence whose header shows it belongs to this exchange takes its
   place. A stray code of an old projection therefore cannot block the right one;
-- when every code has arrived, the message is checked against its hash. A damaged sequence is
-  dropped, reported as `foreign` with `hash-mismatch`, and collected again from the codes still being
-  cycled.
+- codes that do not fit together are dropped, reported as `foreign` with the reason, and collected
+  again from the codes still being cycled.
 
 Every pairing code read is reported, so the application can tell the operator what just happened:
 
@@ -178,7 +177,7 @@ Every pairing code read is reported, so the application can tell the operator wh
 | ----------------------------------- | ---------------------------------------- | -------------------------------------------------- |
 | `accepted`                          | a code that had not arrived yet          | the code, `2 / 4`                                   |
 | `duplicate`                         | a code already read; nothing changes     | the code, `2 / 4`                                   |
-| `foreign`                           | a code this exchange ignores             | why: `message-mismatch` (another sequence), `stale-exchange`, `peer-mismatch`, `reply-mismatch`, `unexpected-kind`, `hash-mismatch`, `conflicting-part` |
+| `foreign`                           | a code this exchange ignores             | why: `message-mismatch` (another sequence), `stale-exchange`, `peer-mismatch`, `reply-mismatch`, `unexpected-kind`, `length-mismatch`, `conflicting-part` |
 
 `pairing QR reads of [SESSION]` rises by one per read, so a script notices a new result by comparing
 it with the value it saw last. A camera reads the code in front of it many times a second: show the
@@ -264,8 +263,8 @@ sentence for the operator. Neither ever contains the connection code itself.
 | `webrtc-capability-missing` | `turbowarp-webrtc` is absent or older than v3 | Load it first; it must publish capability v3 |
 | `qr-decoder-missing` / `camera-unavailable` | `turbowarp-zxing` 0.11.0 or later or `turbowarp-camera-source` is absent, or the camera failed | Load them first; check camera permission |
 | `renderer-unavailable` | The sprite cannot take a temporary skin | Use a normal sprite, not the stage or a clone; or display the SVG yourself |
-| `unsupported-protocol` | The message is not `twqr/2` | A `twqr/1` or `twmp-qr/1` code from an older version, or another product's QR |
-| `hash-mismatch` / `length-mismatch` | The codes joined, but the message is damaged | Scanning drops the sequence and reads it again; raise error correction if it keeps happening |
+| `unsupported-protocol` | The message is not `twqr/3` | A `twqr/1`, `twqr/2` or `twmp-qr/1` code from an older version, or another product's QR |
+| `length-mismatch` | The codes joined, but the message has the wrong length | Scanning drops the message and reads it again; raise error correction if it keeps happening |
 | `conflicting-part` | The same code number arrived with different content | Scanning drops the sequence and reads it again |
 | `too-many-parts` | The message needs more than 16 codes at the version cap | Raise the version cap or lower error correction |
 | `peer-mismatch` | The code names different machines | The wrong projection was scanned |

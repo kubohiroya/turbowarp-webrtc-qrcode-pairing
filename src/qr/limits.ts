@@ -24,9 +24,6 @@ export const MAX_HEADER_LENGTH = 2048;
 
 export const MAX_IDENTIFIER_LENGTH = 128;
 
-/** SHA-256 as unpadded base64url. */
-export const MESSAGE_HASH_LENGTH = 43;
-
 /**
  * Largest QR version an offer uses unless the integrator says otherwise.
  * Boundary: 1 <= version <= 40.

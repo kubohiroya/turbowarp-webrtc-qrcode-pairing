@@ -272,6 +272,10 @@
           "type": "STRING"
         },
         {
+          "id": "READ",
+          "type": "STRING"
+        },
+        {
           "id": "SESSION",
           "type": "STRING"
         },

@@ -21,7 +21,6 @@ export type PairingErrorCode =
   | 'conflicting-part'
   | 'missing-parts'
   | 'length-mismatch'
-  | 'hash-mismatch'
   // Exchange identity.
   | 'unknown-session'
   | 'stale-exchange'

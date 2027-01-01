@@ -490,7 +490,7 @@ var block_definitions_default = {
 			"opcode": "pairingError",
 			"blockType": "REPORTER",
 			"text": "pairing error code of [SESSION]",
-			"description": "Returns the latest error code, such as hash-mismatch or peer-mismatch, or an empty string.",
+			"description": "Returns the latest error code, such as reply-mismatch or peer-mismatch, or an empty string.",
 			"arguments": { "SESSION": {
 				"type": "STRING",
 				"defaultValue": "pairing-1"
@@ -592,8 +592,8 @@ var block_definitions_default = {
 		{
 			"opcode": "setPairingQrFineness",
 			"blockType": "COMMAND",
-			"text": "make pairing QR codes of [SESSION] up to version [VERSION] at error correction [LEVEL]",
-			"description": "Sets how fine the codes of this session may be, from 1 to 40, and their error correction: L, M, Q or H. Codes that were already made are made again from the same message.",
+			"text": "make pairing QR codes of [SESSION] up to version [VERSION] at error correction [LEVEL] without those read [READ]",
+			"description": "Sets how fine the codes of this session may be, from 1 to 40, and their error correction: L, M, Q or H. Codes that were already made are made again from the same message. READ holds a 0 or 1 for each of them in order, 1 for those the other device has read, and only the rest of the message is made into codes. Empty makes codes of the whole message.",
 			"arguments": {
 				"SESSION": {
 					"type": "STRING",
@@ -606,6 +606,10 @@ var block_definitions_default = {
 				"LEVEL": {
 					"type": "STRING",
 					"defaultValue": "M"
+				},
+				"READ": {
+					"type": "STRING",
+					"defaultValue": ""
 				}
 			}
 		}
@@ -633,6 +637,8 @@ var systemMonotonicClock = { nowMilliseconds: () => typeof performance === "obje
 * so. A longer code fails while splitting with `too-many-parts`.
 */
 var MAX_MESSAGE_LENGTH = 32768;
+/** Room for the header line in front of the pairing code. */
+var MAX_HEADER_LENGTH = 2048;
 //#endregion
 //#region src/config/qr-config.ts
 var configured = globalThis.__TWQP_QR_CONFIG__;
@@ -666,6 +672,102 @@ var QrPairingError = class extends Error {
 		this.code = code;
 	}
 };
+//#endregion
+//#region src/qr/message.ts
+/**
+* Transport format identifier.
+*
+* `twqr/1` put a JSON envelope into every QR code. `twqr/2` split one message into a Structured Append
+* sequence (ISO/IEC 18004), which had to be read from the start when it was split anew. In `twqr/3`
+* each code also tells its place in the message. None can read another, and the older ones are rejected
+* with `unsupported-protocol`.
+*/
+var QR_PROTOCOL = "twqr/3";
+/** Printable ASCII. Pairing codes are base64url, so this never rejects a valid payload. */
+var printableAscii = /^[ -~]+$/u;
+var headerKeys = [
+	"sessionId",
+	"senderPeerId",
+	"targetPeerId",
+	"kind",
+	"messageId",
+	"replyTo",
+	"createdAt",
+	"messageLength"
+];
+/**
+* The text a message is carried as: the protocol, the header as JSON, and the
+* pairing code, one per line. The header comes first so that the first QR code
+* of a sequence tells a reader whether the sequence is for it.
+*/
+function formatMessage(message) {
+	validateHeader(message.header);
+	requirePayload(message.payload, "invalid-argument");
+	const header = {};
+	for (const key of headerKeys) header[key] = message.header[key];
+	return `${QR_PROTOCOL}\n${JSON.stringify(header)}\n${message.payload}`;
+}
+/** Reads a whole message. */
+function parseMessage(text) {
+	if (typeof text !== "string") throw new QrPairingError("invalid-envelope", "Pairing message must be text.");
+	if (text.length > 34816) throw new QrPairingError("message-too-large", "Pairing message is too long.");
+	const header = parseHeader(text);
+	if (!header) throw new QrPairingError("invalid-envelope", "Pairing message has no pairing code.");
+	const payload = text.slice(text.indexOf("\n", 7) + 1);
+	requirePayload(payload, "invalid-envelope");
+	if (payload.length !== header.messageLength) throw new QrPairingError("length-mismatch", "Pairing code has the wrong length.");
+	return {
+		header,
+		payload
+	};
+}
+/**
+* Reads the header from the start of a message, such as the first code of a
+* sequence. Returns undefined while the header line has not ended yet; throws
+* as soon as the text cannot be a pairing message.
+*/
+function parseHeader(prefix) {
+	const protocolEnd = prefix.indexOf("\n");
+	const protocol = protocolEnd < 0 ? prefix : prefix.slice(0, protocolEnd);
+	if (protocolEnd < 0 ? !"twqr/3".startsWith(protocol) : protocol !== "twqr/3") throw new QrPairingError("unsupported-protocol", `Pairing message protocol must be ${QR_PROTOCOL}.`);
+	if (protocolEnd < 0) return void 0;
+	const headerEnd = prefix.indexOf("\n", protocolEnd + 1);
+	if (headerEnd < 0) {
+		if (prefix.length - protocolEnd > 2048) throw new QrPairingError("invalid-envelope", "Pairing message header is too long.");
+		return;
+	}
+	let parsed;
+	try {
+		parsed = JSON.parse(prefix.slice(protocolEnd + 1, headerEnd));
+	} catch (error) {
+		throw new QrPairingError("invalid-json", "Pairing message header is not valid JSON.", { cause: error });
+	}
+	if (typeof parsed !== "object" || parsed === null || Array.isArray(parsed)) throw new QrPairingError("invalid-envelope", "Pairing message header must be an object.");
+	const header = parsed;
+	validateHeader(header);
+	return header;
+}
+function validateHeader(header) {
+	requireIdentifier(header.sessionId, "session ID");
+	requireIdentifier(header.senderPeerId, "sender peer ID");
+	requireIdentifier(header.targetPeerId, "target peer ID");
+	requireIdentifier(header.messageId, "message ID");
+	if (header.kind !== "offer" && header.kind !== "answer") throw new QrPairingError("invalid-envelope", "Pairing message kind must be offer or answer.");
+	if (header.kind === "answer") requireIdentifier(header.replyTo, "reply-to message ID");
+	else if (header.replyTo !== "") throw new QrPairingError("invalid-envelope", "An offer must not set reply-to.");
+	if (!Number.isSafeInteger(header.createdAt) || header.createdAt < 0) throw new QrPairingError("invalid-envelope", "Pairing message timestamp is invalid.");
+	if (!Number.isInteger(header.messageLength) || header.messageLength < 1) throw new QrPairingError("invalid-envelope", "Pairing code length must be a positive integer.");
+	if (header.messageLength > 32768) throw new QrPairingError("message-too-large", `Pairing code must be at most ${MAX_MESSAGE_LENGTH} characters.`);
+}
+function requireIdentifier(value, label) {
+	if (typeof value !== "string" || value.length < 1 || value.length > 128 || !printableAscii.test(value)) throw new QrPairingError("invalid-envelope", `Invalid ${label}.`);
+	return value;
+}
+function requirePayload(value, code) {
+	if (typeof value !== "string" || value.length < 1) throw new QrPairingError(code, "Pairing code is empty.");
+	if (value.length > 32768) throw new QrPairingError("message-too-large", `Pairing code must be at most ${MAX_MESSAGE_LENGTH} characters.`);
+	if (!printableAscii.test(value)) throw new QrPairingError(code, "Pairing code must be printable ASCII.");
+}
 //#endregion
 //#region \0@oxc-project+runtime@0.148.0/helpers/esm/checkPrivateRedeclaration.js
 function _checkPrivateRedeclaration(e, t) {
@@ -2449,7 +2551,7 @@ var ByteStream = (_bytes3 = /* @__PURE__ */ new WeakMap(), class {
 * @module Base64Stream
 */
 var { fromCharCode } = String;
-function encode(byte) {
+function encode$2(byte) {
 	byte &= 63;
 	if (byte >= 0) {
 		if (byte < 26) return 65 + byte;
@@ -2476,7 +2578,7 @@ var Base64Stream = (_bits6 = /* @__PURE__ */ new WeakMap(), _buffer2 = /* @__PUR
 		const stream = _classPrivateFieldGet2(_stream, this);
 		const buffer = _classPrivateFieldGet2(_buffer2, this) << 8 | byte & 255;
 		while (bits >= 6) {
-			stream.writeByte(encode(buffer >>> bits - 6));
+			stream.writeByte(encode$2(buffer >>> bits - 6));
 			bits -= 6;
 		}
 		_classPrivateFieldSet2(_length2, this, (_this$length = _classPrivateFieldGet2(_length2, this), _this$length++, _this$length));
@@ -2487,7 +2589,7 @@ var Base64Stream = (_bits6 = /* @__PURE__ */ new WeakMap(), _buffer2 = /* @__PUR
 		const bits = _classPrivateFieldGet2(_bits6, this);
 		const stream = _classPrivateFieldGet2(_stream, this);
 		if (bits > 0) {
-			stream.writeByte(encode(_classPrivateFieldGet2(_buffer2, this) << 6 - bits));
+			stream.writeByte(encode$2(_classPrivateFieldGet2(_buffer2, this) << 6 - bits));
 			_classPrivateFieldSet2(_bits6, this, 0);
 			_classPrivateFieldSet2(_buffer2, this, 0);
 		}
@@ -2994,210 +3096,309 @@ function symbol(index, count, parity, bytes, encoded) {
 		toDataUri: (svg) => `data:image/svg+xml,${encodeURIComponent(toSvg(svg))}`
 	};
 }
+//#endregion
+//#region src/qr/split.ts
 /**
-* Collects the symbols of one message, in any order, from any decoder.
-*
-* The first symbol read decides the message — its count and parity. A symbol of a different message
-* is reported and left out, rather than failing the message, because a camera also sees whatever else
-* is in front of it. A symbol whose position is already filled with different content is damage to
-* this message, and throws.
+* What stands before the text in each code: which message it is of, three bytes, and where in the
+* message the text begins, two bytes. So every code has its place by itself, whatever the other codes
+* are, and the message can go on in codes of another size without what was read being lost.
 */
-var StructuredAppendAssembler = class {
-	constructor() {
-		this.symbols = /* @__PURE__ */ new Map();
-		this.expectedCount = 0;
-		this.expectedParity = -1;
+var TAG_BYTES = 3;
+/** Bytes in one code of a sequence, by version from 1 to 40 (ISO/IEC 18004, byte mode). */
+var CODE_BYTES = {
+	L: [
+		15,
+		30,
+		51,
+		76,
+		104,
+		132,
+		152,
+		190,
+		228,
+		269,
+		319,
+		365,
+		423,
+		456,
+		518,
+		584,
+		642,
+		716,
+		790,
+		856,
+		927,
+		1001,
+		1089,
+		1169,
+		1271,
+		1365,
+		1463,
+		1526,
+		1626,
+		1730,
+		1838,
+		1950,
+		2066,
+		2186,
+		2301,
+		2429,
+		2561,
+		2697,
+		2807,
+		2951
+	],
+	M: [
+		12,
+		24,
+		40,
+		60,
+		82,
+		104,
+		120,
+		150,
+		178,
+		211,
+		249,
+		285,
+		329,
+		360,
+		410,
+		448,
+		502,
+		558,
+		622,
+		664,
+		709,
+		777,
+		855,
+		909,
+		995,
+		1057,
+		1123,
+		1188,
+		1262,
+		1368,
+		1450,
+		1536,
+		1626,
+		1720,
+		1807,
+		1909,
+		1987,
+		2097,
+		2211,
+		2329
+	],
+	Q: [
+		9,
+		18,
+		30,
+		44,
+		58,
+		72,
+		84,
+		106,
+		128,
+		149,
+		175,
+		201,
+		239,
+		256,
+		290,
+		320,
+		362,
+		392,
+		440,
+		480,
+		507,
+		563,
+		609,
+		659,
+		713,
+		749,
+		803,
+		866,
+		906,
+		980,
+		1028,
+		1110,
+		1166,
+		1226,
+		1281,
+		1349,
+		1421,
+		1497,
+		1577,
+		1661
+	],
+	H: [
+		5,
+		12,
+		22,
+		32,
+		42,
+		56,
+		62,
+		82,
+		96,
+		117,
+		135,
+		153,
+		175,
+		192,
+		218,
+		248,
+		278,
+		308,
+		336,
+		380,
+		401,
+		437,
+		459,
+		509,
+		533,
+		591,
+		623,
+		656,
+		696,
+		740,
+		788,
+		840,
+		896,
+		956,
+		981,
+		1049,
+		1091,
+		1137,
+		1217,
+		1271
+	]
+};
+/** Four characters of base64url, which are the three bytes in front of each code. */
+function newMessageTag() {
+	return toTag(crypto.getRandomValues(new Uint8Array(TAG_BYTES)));
+}
+/** A message ID ends with the tag of its codes. */
+function tagOf(messageId) {
+	return messageId.slice(-4);
+}
+/**
+* Splits the stretches of a message that are still to be read into codes. All are of the same size, so
+* that none is much denser than the rest; where a stretch is shorter, a code carries some of its
+* surroundings as well.
+*/
+function splitMessage(text, messageId, level, maxVersion, unread = [{
+	start: 0,
+	end: text.length
+}]) {
+	const message = new TextEncoder().encode(text);
+	const room = CODE_BYTES[level][maxVersion - 1] ?? 0;
+	const [first] = unread;
+	if (first?.start === 0 && first.end === message.length && message.length <= room) return encode(message, 1, level, maxVersion, [first], unread);
+	let size = Math.min(room - 5, message.length);
+	if (size < 1) throw new QrPairingError("invalid-argument", `Version ${maxVersion} has no room for a pairing code.`);
+	let starts = cover(unread, size, message.length);
+	const count = starts.length;
+	if (count > 16) throw new QrPairingError("too-many-parts", `The pairing code needs more than 16 QR codes at version ${maxVersion}.`);
+	const isEnough = (smaller) => count * (smaller + 5) > (count - 1) * room;
+	while (size > 1 && isEnough(size - 1)) {
+		const next = cover(unread, size - 1, message.length);
+		if (next.length > count) break;
+		size -= 1;
+		starts = next;
 	}
-	add(read) {
-		requireRead(read);
-		if (this.expectedCount === 0) {
-			this.expectedCount = read.count;
-			this.expectedParity = read.parity;
-		}
-		if (read.count !== this.expectedCount || read.parity !== this.expectedParity) return this.outcome("foreign", read.index);
-		const existing = this.symbols.get(read.index);
-		if (existing) {
-			if (!sameBytes(existing, read.bytes)) throw new StructuredAppendError("conflicting-symbol", `Symbol ${read.index + 1} of ${read.count} arrived twice with different content.`);
-			return this.outcome("duplicate", read.index);
-		}
-		this.symbols.set(read.index, read.bytes.slice());
-		return this.outcome("accepted", read.index);
-	}
-	received() {
-		return this.symbols.size;
-	}
-	/** Symbols in the message, or 0 before the first read. */
-	count() {
-		return this.expectedCount;
-	}
-	/** 0-based positions still missing, in order. */
-	missing() {
-		const missing = [];
-		for (let index = 0; index < this.expectedCount; index += 1) if (!this.symbols.has(index)) missing.push(index);
-		return missing;
-	}
-	isComplete() {
-		return this.expectedCount > 0 && this.symbols.size === this.expectedCount;
-	}
-	/** The message, joined in order and checked against its parity. */
-	bytes() {
-		if (!this.isComplete()) throw new StructuredAppendError("incomplete", `The message is missing ${this.expectedCount - this.symbols.size} of ${this.expectedCount} symbols.`);
-		const parts = Array.from({ length: this.expectedCount }, (_, index) => this.symbols.get(index));
-		const joined = new Uint8Array(parts.reduce((total, part) => total + part.length, 0));
-		let offset = 0;
-		for (const part of parts) {
-			joined.set(part, offset);
-			offset += part.length;
-		}
-		if (parityOf(joined) !== this.expectedParity) throw new StructuredAppendError("parity-mismatch", "The joined message does not match the parity its symbols carry.");
-		return joined;
-	}
-	/** The message as UTF-8 text. */
-	text() {
-		return new TextDecoder().decode(this.bytes());
-	}
-	clear() {
-		this.symbols.clear();
-		this.expectedCount = 0;
-		this.expectedParity = -1;
-	}
-	outcome(result, index) {
+	const step = size + 5;
+	const pieces = new Uint8Array(count * step);
+	const tag = fromTag(tagOf(messageId));
+	starts.forEach((start, index) => {
+		pieces.set(tag, index * step);
+		pieces.set([start >> 8, start & 255], index * step + TAG_BYTES);
+		pieces.set(message.subarray(start, start + size), index * step + 5);
+	});
+	return encode(pieces, count, level, maxVersion, starts.map((start) => ({
+		start,
+		end: start + size
+	})), unread);
+}
+/** What is left of the stretches without those that were read. */
+function without(unread, read) {
+	return read.reduce((left, { start, end }) => left.flatMap((range) => [{
+		start: range.start,
+		end: Math.min(range.end, start)
+	}, {
+		start: Math.max(range.start, end),
+		end: range.end
+	}].filter((part) => part.start < part.end)), unread);
+}
+/** Reads what stands before the text in a code. Throws if it is of no message in this format. */
+function readPiece(bytes) {
+	if (latin1(bytes.subarray(0, 7)).startsWith("twqr/")) {
+		const header = parseHeader(latin1(bytes));
+		if (!header) throw new QrPairingError("invalid-envelope", "Pairing message has no pairing code.");
 		return {
-			result,
-			index,
-			received: this.symbols.size,
-			count: this.expectedCount
+			tag: tagOf(header.messageId),
+			start: 0,
+			bytes
 		};
 	}
-};
-function requireRead(read) {
-	const whole = (value, low, high) => Number.isInteger(value) && value >= low && value <= high;
-	if (!whole(read.count, 1, 16) || !whole(read.index, 0, read.count - 1) || !whole(read.parity, 0, 255) || !(read.bytes instanceof Uint8Array)) throw new StructuredAppendError("invalid-read", "A Structured Append read needs a position below its count (1 to 16), a parity byte and bytes.");
-}
-function sameBytes(left, right) {
-	if (left.length !== right.length) return false;
-	for (let index = 0; index < left.length; index += 1) if (left[index] !== right[index]) return false;
-	return true;
-}
-//#endregion
-//#region src/qr/hash.ts
-/**
-* SHA-256 as unpadded base64url.
-*
-* The digest detects optical transport damage. It is not an authentication
-* mechanism: anyone who can photograph the QR codes can also recompute it.
-*/
-async function sha256Base64Url(value) {
-	const bytes = new TextEncoder().encode(value);
-	const digest = new Uint8Array(await crypto.subtle.digest("SHA-256", bytes));
-	let binary = "";
-	for (const byte of digest) binary += String.fromCharCode(byte);
-	return btoa(binary).replaceAll("+", "-").replaceAll("/", "_").replace(/=+$/u, "");
-}
-//#endregion
-//#region src/qr/message.ts
-/**
-* Transport format identifier.
-*
-* `twqr/1` put a JSON envelope into every QR code. `twqr/2` puts one message
-* into a Structured Append sequence (ISO/IEC 18004), so the split is the
-* standard's, and a reader that knows the standard knows which code is which.
-* The two are not compatible, and `twqr/1` is rejected with
-* `unsupported-protocol`.
-*/
-var QR_PROTOCOL = "twqr/2";
-/** Printable ASCII. Pairing codes are base64url, so this never rejects a valid payload. */
-var printableAscii = /^[ -~]+$/u;
-var base64Url = /^[A-Za-z0-9_-]+$/u;
-var headerKeys = [
-	"sessionId",
-	"senderPeerId",
-	"targetPeerId",
-	"kind",
-	"messageId",
-	"replyTo",
-	"createdAt",
-	"messageLength",
-	"messageHash"
-];
-/**
-* The text a message is carried as: the protocol, the header as JSON, and the
-* pairing code, one per line. The header comes first so that the first QR code
-* of a sequence tells a reader whether the sequence is for it.
-*/
-function formatMessage(message) {
-	validateHeader(message.header);
-	requirePayload(message.payload, "invalid-argument");
-	const header = {};
-	for (const key of headerKeys) header[key] = message.header[key];
-	return `${QR_PROTOCOL}\n${JSON.stringify(header)}\n${message.payload}`;
-}
-/** Reads a whole message. The hash is checked separately, because it is asynchronous. */
-function parseMessage(text) {
-	if (typeof text !== "string") throw new QrPairingError("invalid-envelope", "Pairing message must be text.");
-	if (text.length > 34816) throw new QrPairingError("message-too-large", "Pairing message is too long.");
-	const header = parseHeader(text);
-	if (!header) throw new QrPairingError("invalid-envelope", "Pairing message has no pairing code.");
-	const payload = text.slice(text.indexOf("\n", 7) + 1);
-	requirePayload(payload, "invalid-envelope");
-	if (payload.length !== header.messageLength) throw new QrPairingError("length-mismatch", "Pairing code has the wrong length.");
+	if (bytes.length <= 5) throw new QrPairingError("invalid-envelope", "QR code is too short for a pairing message.");
 	return {
-		header,
-		payload
+		tag: toTag(bytes.subarray(0, TAG_BYTES)),
+		start: (bytes[TAG_BYTES] ?? 0) * 256 + (bytes[4] ?? 0),
+		bytes: bytes.subarray(5)
 	};
 }
-/**
-* Reads the header from the start of a message, such as the first code of a
-* sequence. Returns undefined while the header line has not ended yet; throws
-* as soon as the text cannot be a pairing message.
-*/
-function parseHeader(prefix) {
-	const protocolEnd = prefix.indexOf("\n");
-	const protocol = protocolEnd < 0 ? prefix : prefix.slice(0, protocolEnd);
-	if (protocolEnd < 0 ? !"twqr/2".startsWith(protocol) : protocol !== "twqr/2") throw new QrPairingError("unsupported-protocol", `Pairing message protocol must be ${QR_PROTOCOL}.`);
-	if (protocolEnd < 0) return void 0;
-	const headerEnd = prefix.indexOf("\n", protocolEnd + 1);
-	if (headerEnd < 0) {
-		if (prefix.length - protocolEnd > 2048) throw new QrPairingError("invalid-envelope", "Pairing message header is too long.");
-		return;
+/** Each byte is one character: pairing messages are ASCII. */
+function latin1(bytes) {
+	let text = "";
+	for (const byte of bytes) text += String.fromCharCode(byte);
+	return text;
+}
+/** Where codes of this size begin, so that together they hold every stretch. */
+function cover(unread, size, length) {
+	const starts = [];
+	let covered = 0;
+	for (const { start, end } of unread) {
+		covered = Math.max(covered, start);
+		while (covered < end) {
+			const from = Math.min(covered, length - size);
+			starts.push(from);
+			covered = from + size;
+		}
 	}
-	let parsed;
+	return starts;
+}
+function encode(bytes, count, level, maxVersion, ranges, unread) {
+	let symbols;
 	try {
-		parsed = JSON.parse(prefix.slice(protocolEnd + 1, headerEnd));
+		symbols = createStructuredAppend(bytes, {
+			level,
+			maxVersion
+		});
 	} catch (error) {
-		throw new QrPairingError("invalid-json", "Pairing message header is not valid JSON.", { cause: error });
+		if (!(error instanceof StructuredAppendError)) throw error;
+		throw new QrPairingError("invalid-argument", "The pairing code cannot be made into QR codes.", { cause: error });
 	}
-	if (typeof parsed !== "object" || parsed === null || Array.isArray(parsed)) throw new QrPairingError("invalid-envelope", "Pairing message header must be an object.");
-	const header = parsed;
-	validateHeader(header);
-	return header;
+	if (symbols.length !== count) throw new QrPairingError("invalid-argument", "The pairing code was split in another way than asked.");
+	return {
+		symbols,
+		svgs: symbols.map((symbol) => symbol.toSvg()),
+		ranges,
+		unread
+	};
 }
-function validateHeader(header) {
-	requireIdentifier(header.sessionId, "session ID");
-	requireIdentifier(header.senderPeerId, "sender peer ID");
-	requireIdentifier(header.targetPeerId, "target peer ID");
-	requireIdentifier(header.messageId, "message ID");
-	if (header.kind !== "offer" && header.kind !== "answer") throw new QrPairingError("invalid-envelope", "Pairing message kind must be offer or answer.");
-	if (header.kind === "answer") requireIdentifier(header.replyTo, "reply-to message ID");
-	else if (header.replyTo !== "") throw new QrPairingError("invalid-envelope", "An offer must not set reply-to.");
-	if (!Number.isSafeInteger(header.createdAt) || header.createdAt < 0) throw new QrPairingError("invalid-envelope", "Pairing message timestamp is invalid.");
-	if (!Number.isInteger(header.messageLength) || header.messageLength < 1) throw new QrPairingError("invalid-envelope", "Pairing code length must be a positive integer.");
-	if (header.messageLength > 32768) throw new QrPairingError("message-too-large", `Pairing code must be at most ${MAX_MESSAGE_LENGTH} characters.`);
-	if (typeof header.messageHash !== "string" || header.messageHash.length !== 43 || !base64Url.test(header.messageHash)) throw new QrPairingError("invalid-envelope", "Pairing message hash is malformed.");
+function toTag(bytes) {
+	return btoa(latin1(bytes)).replaceAll("+", "-").replaceAll("/", "_");
 }
-function requireIdentifier(value, label) {
-	if (typeof value !== "string" || value.length < 1 || value.length > 128 || !printableAscii.test(value)) throw new QrPairingError("invalid-envelope", `Invalid ${label}.`);
-	return value;
-}
-function requirePayload(value, code) {
-	if (typeof value !== "string" || value.length < 1) throw new QrPairingError(code, "Pairing code is empty.");
-	if (value.length > 32768) throw new QrPairingError("message-too-large", `Pairing code must be at most ${MAX_MESSAGE_LENGTH} characters.`);
-	if (!printableAscii.test(value)) throw new QrPairingError(code, "Pairing code must be printable ASCII.");
+function fromTag(tag) {
+	const binary = atob(tag.replaceAll("-", "+").replaceAll("_", "/"));
+	return Uint8Array.from(binary, (character) => character.charCodeAt(0));
 }
 //#endregion
 //#region src/qr/courier.ts
-/** Wraps a pairing code in its header and splits it into a Structured Append sequence. */
-async function createPairingCodes(payload, options) {
+/** Wraps a pairing code in its header and splits it into QR codes. */
+function createPairingCodes(payload, options) {
 	const senderPeerId = requireArgument(options.senderPeerId, "sender peer ID");
 	const targetPeerId = requireArgument(options.targetPeerId, "target peer ID");
 	if (options.kind !== "offer" && options.kind !== "answer") throw new QrPairingError("invalid-argument", "QR message kind must be offer or answer.");
@@ -3208,8 +3409,7 @@ async function createPairingCodes(payload, options) {
 	if (!Number.isSafeInteger(createdAt) || createdAt < 0) throw new QrPairingError("invalid-argument", "QR creation timestamp is invalid.");
 	const maxVersion = requireVersion(options.maxVersion ?? 10);
 	if (typeof payload !== "string" || payload.length < 1) throw new QrPairingError("invalid-argument", "Pairing code is empty.");
-	const messageHash = await sha256Base64Url(payload);
-	const messageId = `${sessionId}.${messageHash.slice(0, 12)}`;
+	const messageId = `${sessionId}.${newMessageTag()}`;
 	const text = formatMessage({
 		header: {
 			sessionId,
@@ -3219,65 +3419,94 @@ async function createPairingCodes(payload, options) {
 			messageId,
 			replyTo,
 			createdAt,
-			messageLength: payload.length,
-			messageHash
+			messageLength: payload.length
 		},
 		payload
 	});
 	return {
-		...splitMessage(text, options.errorCorrectionLevel ?? "M", maxVersion),
+		...splitMessage(text, messageId, options.errorCorrectionLevel ?? "M", maxVersion),
 		text,
 		sessionId,
 		messageId
 	};
 }
-/** Splits a whole message into codes. The same message may be split again, finer or coarser. */
-function splitMessage(text, level, maxVersion) {
-	let symbols;
-	try {
-		symbols = createStructuredAppend(text, {
-			level,
-			maxVersion
-		});
-	} catch (error) {
-		if (error instanceof StructuredAppendError && error.code === "too-many-symbols") throw new QrPairingError("too-many-parts", `The pairing code needs more than 16 QR codes at version ${maxVersion}.`, { cause: error });
-		throw new QrPairingError("invalid-argument", "The pairing code cannot be made into QR codes.", { cause: error });
-	}
-	return {
-		symbols,
-		svgs: symbols.map((symbol) => symbol.toSvg())
+/**
+* Splits a message again, finer or coarser. Of a message the other device has read in part, only the
+* rest: `read` tells for each code in order whether it was read. Without it the whole message is split.
+*/
+function resplit(codes, level, maxVersion, read) {
+	const { text, messageId } = codes;
+	if (!read) return {
+		...codes,
+		...splitMessage(text, messageId, level, maxVersion)
 	};
-}
-/** Reads the whole message the codes carry, and checks it against its hash. */
-async function readPairingMessage(text) {
-	const message = parseMessage(text);
-	if (await sha256Base64Url(message.payload) !== message.header.messageHash) throw new QrPairingError("hash-mismatch", "The pairing code failed its hash check.");
-	return message;
+	const rest = without(codes.unread, codes.ranges.filter((_range, index) => read[index]));
+	if (rest.length === 0) return codes;
+	return {
+		...codes,
+		...splitMessage(text, messageId, level, maxVersion, rest)
+	};
 }
 /**
 * Collects the codes of one pairing message, in any order.
 *
-* The first code read decides the sequence. The header comes first in the
-* message, so the codes from the first onwards tell whose message it is before
-* all of them have arrived — in the first code alone at the default settings,
-* across the first few when codes are small or the error correction is high.
+* Each code names its message and its place in it, so the sender may go on with codes of another size
+* at any time. The positions told are those of the codes in use; what was read before counts for the
+* message all the same.
+*
+* The header comes first in the message, so the codes from the first onwards tell whose message it is
+* before all of them have arrived.
 */
 var PairingAssembler = class {
 	constructor() {
-		this.inner = new StructuredAppendAssembler();
-		this.shares = /* @__PURE__ */ new Map();
+		this.tag = "";
+		this.text = new Uint8Array(MAX_HEADER_LENGTH + MAX_MESSAGE_LENGTH);
+		this.known = new Uint8Array(MAX_HEADER_LENGTH + MAX_MESSAGE_LENGTH);
+		this.sequence = {
+			count: 0,
+			parity: 0
+		};
+		this.positions = /* @__PURE__ */ new Set();
+		this.leading = 0;
+		this.length = 0;
 		this.headerVerified = false;
 	}
-	/** Throws `conflicting-part` for a position that arrives twice with different content. */
+	/** Throws `conflicting-part` for text that differs from what was read at the same place. */
 	add(read) {
-		let outcome;
-		try {
-			outcome = this.inner.add(read);
-		} catch (error) {
-			throw translate(error);
+		const { index, count, parity } = read;
+		if (!Number.isInteger(count) || count < 1 || count > 16) throw new QrPairingError("invalid-envelope", "QR code names an impossible count of codes.");
+		if (!Number.isInteger(index) || index < 0 || index >= count) throw new QrPairingError("invalid-envelope", "QR code names an impossible position.");
+		const { tag, start, bytes } = readPiece(read.bytes);
+		if (start + bytes.length > this.text.length) throw new QrPairingError("invalid-envelope", "QR code is beyond the longest pairing message.");
+		if (this.tag !== "" && tag !== this.tag) return this.outcome("foreign", index);
+		if (index === 0 && start > 0 && this.leading === 0) throw new QrPairingError("unsupported-protocol", "QR code is not of a pairing message.");
+		let isKnown = true;
+		for (let offset = 0; offset < bytes.length; offset += 1) if (!this.known[start + offset]) isKnown = false;
+		else if (this.text[start + offset] !== bytes[offset]) throw new QrPairingError("conflicting-part", "Two QR codes hold different text for one place.");
+		this.tag = tag;
+		const isOfThese = this.sequence.count === count && this.sequence.parity === parity;
+		if (isOfThese && this.positions.has(index) && isKnown) return this.outcome("duplicate", index);
+		if (!isOfThese || this.positions.has(index)) {
+			this.sequence = {
+				count,
+				parity
+			};
+			this.positions.clear();
 		}
-		if (outcome.result === "accepted") this.shares.set(read.index, read.bytes);
-		return outcome;
+		this.positions.add(index);
+		this.text.set(bytes, start);
+		this.known.fill(1, start, start + bytes.length);
+		while (this.known[this.leading]) this.leading += 1;
+		return this.outcome("accepted", index);
+	}
+	/** Whether a code that is not part of a sequence is one of this message, or the start of one. */
+	takes(bytes) {
+		try {
+			const piece = readPiece(bytes);
+			return this.tag !== "" && piece.tag === this.tag || piece.start === 0 && latin1(piece.bytes).startsWith(`twqr/3\n`);
+		} catch {
+			return false;
+		}
 	}
 	/**
 	* The header, once the codes from the first onwards hold all of it.
@@ -3285,41 +3514,58 @@ var PairingAssembler = class {
 	* message, or the header is malformed.
 	*/
 	header() {
-		let prefix = "";
-		for (let index = 0; this.shares.has(index); index += 1) prefix += latin1(this.shares.get(index) ?? /* @__PURE__ */ new Uint8Array());
-		return prefix === "" ? void 0 : parseHeader(prefix);
+		if (this.leading === 0) return void 0;
+		const leading = latin1(this.text.subarray(0, this.leading));
+		const header = parseHeader(leading);
+		if (header) this.length = leading.indexOf("\n", QR_PROTOCOL.length + 1) + 1 + header.messageLength;
+		return header;
 	}
 	isEmpty() {
-		return this.inner.received() === 0;
+		return this.tag === "";
 	}
 	receivedCount() {
-		return this.inner.received();
+		return this.isWhole ? this.sequence.count : this.positions.size;
 	}
 	/** Zero until the first code arrives, because the count is carried by the codes. */
 	requiredCount() {
-		return this.inner.count();
+		return this.sequence.count;
 	}
 	/** Zero-based positions that have not arrived yet, in ascending order. */
 	missingParts() {
-		return this.inner.missing();
+		if (this.isWhole) return [];
+		return Array.from({ length: this.sequence.count }, (_unused, index) => index).filter((index) => !this.positions.has(index));
 	}
 	isComplete() {
-		return this.inner.isComplete();
+		this.header();
+		return this.isWhole;
 	}
-	/** Joins the codes and checks the result before returning anything. */
-	async assemble() {
-		let text;
-		try {
-			text = this.inner.text();
-		} catch (error) {
-			throw translate(error);
-		}
-		return readPairingMessage(text);
+	/** The message. Damage is up to the error correction of the codes, and to WebRTC. */
+	assemble() {
+		if (!this.isComplete()) throw new QrPairingError("missing-parts", "Not all of the pairing message has been read.");
+		return parseMessage(latin1(this.text.subarray(0, this.leading)));
 	}
 	clear() {
-		this.inner.clear();
-		this.shares.clear();
+		this.tag = "";
+		this.known.fill(0);
+		this.sequence = {
+			count: 0,
+			parity: 0
+		};
+		this.positions.clear();
+		this.leading = 0;
+		this.length = 0;
 		this.headerVerified = false;
+	}
+	get isWhole() {
+		return this.length > 0 && this.leading >= this.length;
+	}
+	outcome(result, index) {
+		return {
+			result,
+			index,
+			received: this.receivedCount(),
+			count: this.sequence.count
+		};
 	}
 };
 /** A QR version is a whole number from 1 to 40. */
@@ -3333,21 +3579,6 @@ function requireArgument(value, label) {
 	} catch (error) {
 		throw new QrPairingError("invalid-argument", `Invalid ${label}.`, { cause: error });
 	}
-}
-function translate(error) {
-	if (!(error instanceof StructuredAppendError)) return error;
-	switch (error.code) {
-		case "conflicting-symbol": return new QrPairingError("conflicting-part", error.message, { cause: error });
-		case "incomplete": return new QrPairingError("missing-parts", error.message, { cause: error });
-		case "parity-mismatch": return new QrPairingError("hash-mismatch", error.message, { cause: error });
-		default: return new QrPairingError("invalid-envelope", error.message, { cause: error });
-	}
-}
-/** Pairing messages are ASCII, so each byte of a code is one character. */
-function latin1(bytes) {
-	let text = "";
-	for (const byte of bytes) text += String.fromCharCode(byte);
-	return text;
 }
 //#endregion
 //#region src/pairing/limits.ts
@@ -3590,8 +3821,7 @@ var skippableWhileScanning = /* @__PURE__ */ new Set([
 	"reply-mismatch",
 	"message-mismatch",
 	"conflicting-part",
-	"length-mismatch",
-	"hash-mismatch"
+	"length-mismatch"
 ]);
 var idlePhase = "idle";
 /**
@@ -3693,12 +3923,16 @@ var PairingController = class {
 	async takeRead(session, read) {
 		this.requireOpen(session);
 		const position = read.structuredAppend;
-		if (position === null) {
+		if ((position === null || position.count === 1) && (read.text.startsWith("twqr/") || !session.assembler.takes(read.bytes))) {
 			await this.takeText(session, read.text);
 			return;
 		}
 		const symbol = {
-			...position,
+			...position ?? {
+				index: 0,
+				count: 1,
+				parity: 0
+			},
 			bytes: read.bytes
 		};
 		const part = `${symbol.index + 1} / ${symbol.count}`;
@@ -3739,11 +3973,9 @@ var PairingController = class {
 		const epoch = session.epoch;
 		let message;
 		try {
-			message = await assembler.assemble();
-			if (this.isStale(session, epoch)) return;
+			message = assembler.assemble();
 			this.verifyHeader(session, message.header);
 		} catch (error) {
-			if (this.isStale(session, epoch)) return;
 			assembler.clear();
 			this.noteRead(session, "foreign", codeOf(error));
 			throw error;
@@ -3755,8 +3987,7 @@ var PairingController = class {
 	async takeText(session, text) {
 		this.requireOpen(session);
 		const epoch = session.epoch;
-		const message = await readPairingMessage(text);
-		if (this.isStale(session, epoch)) return;
+		const message = parseMessage(text);
 		try {
 			this.verifyHeader(session, message.header);
 		} catch (error) {
@@ -3796,6 +4027,7 @@ var PairingController = class {
 	* outcome in the sequence that took over, or undefined when nothing changed.
 	*/
 	offerToCandidate(session, symbol) {
+		if (session.assembler.headerVerified) return void 0;
 		const candidate = session.candidate;
 		try {
 			let outcome = candidate.add(symbol);
@@ -3806,8 +4038,6 @@ var PairingController = class {
 			const header = candidate.header();
 			if (!header) return void 0;
 			this.verifyHeader(session, header);
-			const held = session.assembler.headerVerified ? session.assembler.header()?.messageId : void 0;
-			if (held !== void 0 && held !== header.messageId) return void 0;
 			candidate.headerVerified = true;
 			session.assembler = candidate;
 			session.candidate = new PairingAssembler();
@@ -3946,22 +4176,22 @@ var PairingController = class {
 		session.timeoutMilliseconds = Math.floor(seconds * 1e3);
 	}
 	/**
-	* Sets how fine the codes of one session may be. A message already split is split again; it stays the
-	* same message, so a device that has read part of it only starts its collection over.
+	* Sets how fine the codes of one session may be. A message already split is split again. `read` holds a
+	* 0 or 1 for each of its codes in order, 1 for those the other device has read: only what those do not
+	* hold is split. Empty, the whole message is.
 	*/
-	setFineness(sessionKey, version, level) {
+	setFineness(sessionKey, version, level, read = "") {
 		const session = this.requireSession(sessionKey);
 		const maxVersion = requireVersion(version);
 		if (!isLevel(level)) throw new QrPairingError("invalid-argument", "QR error correction must be L, M, Q, or H.");
 		const { outgoing } = session;
 		if (outgoing) {
-			const split = splitMessage(outgoing.text, level, maxVersion);
-			session.outgoing = {
-				...outgoing,
-				...split
-			};
-			session.outgoingSvgs = split.svgs;
-			session.outgoingCurrentIndex = -1;
+			const next = resplit(outgoing, level, maxVersion, read === "" ? void 0 : Array.from(read, (mark) => mark === "1"));
+			if (next !== outgoing) {
+				session.outgoing = next;
+				session.outgoingSvgs = next.svgs;
+				session.outgoingCurrentIndex = -1;
+			}
 		}
 		session.fineness = {
 			maxVersion,
@@ -4066,7 +4296,7 @@ var PairingController = class {
 			session.peerCreated = true;
 			const code = created || webrtc.getOffer(session.remotePeerId);
 			if (!code) throw new QrPairingError("webrtc-rejected", "TurboWarp WebRTC did not return an offer pairing code.");
-			const parts = await createPairingCodes(code, this.codeOptions(session, "offer"));
+			const parts = createPairingCodes(code, this.codeOptions(session, "offer"));
 			if (this.isStale(session, epoch)) return;
 			this.attachOutgoing(session, parts);
 			session.phase = "offer-ready";
@@ -4095,7 +4325,7 @@ var PairingController = class {
 			session.peerCreated = true;
 			const code = created || webrtc.getAnswer(session.remotePeerId);
 			if (!code) throw new QrPairingError("webrtc-rejected", "TurboWarp WebRTC did not return an answer pairing code.");
-			const parts = await createPairingCodes(code, this.codeOptions(session, "answer"));
+			const parts = createPairingCodes(code, this.codeOptions(session, "answer"));
 			if (this.isStale(session, epoch)) return;
 			this.attachOutgoing(session, parts);
 			session.phase = "answer-ready";
@@ -4500,7 +4730,7 @@ var WebRtcQrCodePairingExtension = class {
 		this.pairing.setTimeoutSeconds(Scratch.Cast.toString(args.SESSION), Scratch.Cast.toNumber(args.SECONDS));
 	}
 	setPairingQrFineness(args) {
-		this.pairing.setFineness(Scratch.Cast.toString(args.SESSION), Scratch.Cast.toNumber(args.VERSION), Scratch.Cast.toString(args.LEVEL));
+		this.pairing.setFineness(Scratch.Cast.toString(args.SESSION), Scratch.Cast.toNumber(args.VERSION), Scratch.Cast.toString(args.LEVEL), Scratch.Cast.toString(args.READ ?? ""));
 	}
 	dispose() {
 		this.fixedEditorsDispose?.();

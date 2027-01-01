@@ -256,11 +256,17 @@ export class WebRtcQrCodePairingExtension implements TurboWarpExtension {
     );
   }
 
-  public setPairingQrFineness(args: {SESSION: unknown; VERSION: unknown; LEVEL: unknown}): void {
+  public setPairingQrFineness(args: {
+    SESSION: unknown;
+    VERSION: unknown;
+    LEVEL: unknown;
+    READ: unknown;
+  }): void {
     this.pairing.setFineness(
       Scratch.Cast.toString(args.SESSION),
       Scratch.Cast.toNumber(args.VERSION),
-      Scratch.Cast.toString(args.LEVEL)
+      Scratch.Cast.toString(args.LEVEL),
+      Scratch.Cast.toString(args.READ ?? '')
     );
   }
 

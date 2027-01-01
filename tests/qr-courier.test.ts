@@ -1,5 +1,6 @@
 import {describe, expect, it} from 'vitest';
-import {createPairingCodes, PairingAssembler, readPairingMessage} from '../src/qr/courier.js';
+import {createPairingCodes, PairingAssembler, resplit, splitMessage} from '../src/qr/courier.js';
+import {PIECE_HEADER_BYTES} from '../src/qr/split.js';
 import {MAX_MESSAGE_LENGTH, MAX_PART_COUNT} from '../src/qr/limits.js';
 import {formatMessage, parseHeader, parseMessage, QR_PROTOCOL} from '../src/qr/message.js';
 
@@ -14,22 +15,22 @@ const offerOptions = {
   createdAt: 1000
 };
 
-function reads(codes: Awaited<ReturnType<typeof createPairingCodes>>) {
+function reads(codes: ReturnType<typeof createPairingCodes>) {
   return codes.symbols.map(({index, count, parity, bytes}) => ({index, count, parity, bytes}));
 }
 
 describe('pairing codes', () => {
-  it('carries a pairing code in one Structured Append sequence and back unchanged', async () => {
+  it('carries a pairing code in one Structured Append sequence and back unchanged', () => {
     const payload = 'abc_DEF-123'.repeat(20);
-    const codes = await createPairingCodes(payload, offerOptions);
+    const codes = createPairingCodes(payload, offerOptions);
     expect(codes.text.startsWith(`${QR_PROTOCOL}\n`)).toBe(true);
     expect(codes.svgs).toHaveLength(codes.symbols.length);
     expect(codes.svgs[0]).toContain('<svg');
-    expect(codes.messageId).toMatch(/^session-1\.[A-Za-z0-9_-]{12}$/u);
+    expect(codes.messageId).toMatch(/^session-1\.[A-Za-z0-9_-]{4}$/u);
 
     const assembler = new PairingAssembler();
     for (const read of reads(codes)) assembler.add(read);
-    const message = await assembler.assemble();
+    const message = assembler.assemble();
     expect(message.payload).toBe(payload);
     expect(message.header).toMatchObject({
       sessionId: 'session-1',
@@ -42,13 +43,13 @@ describe('pairing codes', () => {
     });
   });
 
-  it('splits an offer-sized code into a few coarse codes at the offer cap', async () => {
-    const codes = await createPairingCodes('A'.repeat(OFFER_LENGTH), {...offerOptions, maxVersion: 15});
+  it('splits an offer-sized code into a few coarse codes at the offer cap', () => {
+    const codes = createPairingCodes('A'.repeat(OFFER_LENGTH), {...offerOptions, maxVersion: 15});
     expect(codes.symbols.length).toBeGreaterThanOrEqual(3);
     expect(codes.symbols.length).toBeLessThanOrEqual(5);
     for (const symbol of codes.symbols) expect(symbol.version).toBeLessThanOrEqual(15);
 
-    const answer = await createPairingCodes('A'.repeat(OFFER_LENGTH), {
+    const answer = createPairingCodes('A'.repeat(OFFER_LENGTH), {
       ...offerOptions,
       kind: 'answer',
       replyTo: codes.messageId,
@@ -58,30 +59,30 @@ describe('pairing codes', () => {
     for (const symbol of answer.symbols) expect(symbol.version).toBeLessThanOrEqual(20);
   });
 
-  it('makes about eight codes of an offer unless told otherwise, far from the limit', async () => {
-    const {symbols} = await createPairingCodes('A'.repeat(OFFER_LENGTH), offerOptions);
+  it('makes about eight codes of an offer unless told otherwise, far from the limit', () => {
+    const {symbols} = createPairingCodes('A'.repeat(OFFER_LENGTH), offerOptions);
     expect(symbols.length).toBeGreaterThanOrEqual(7);
     expect(symbols.length).toBeLessThanOrEqual(9);
     for (const symbol of symbols) expect(symbol.version).toBeLessThanOrEqual(10);
-    const twice = await createPairingCodes('A'.repeat(2 * OFFER_LENGTH), offerOptions);
+    const twice = createPairingCodes('A'.repeat(2 * OFFER_LENGTH), offerOptions);
     expect(twice.symbols.length).toBeLessThanOrEqual(MAX_PART_COUNT);
   });
 
-  it('puts the whole header in the first code at version 15', async () => {
-    const codes = await createPairingCodes('A'.repeat(OFFER_LENGTH), {
+  it('puts the whole header in the first code at version 15', () => {
+    const codes = createPairingCodes('A'.repeat(OFFER_LENGTH), {
       ...offerOptions,
       maxVersion: 15
     });
     const first = codes.symbols[0];
     expect(first).toBeDefined();
     let prefix = '';
-    for (const byte of first?.bytes ?? []) prefix += String.fromCharCode(byte);
+    for (const byte of first?.bytes.slice(PIECE_HEADER_BYTES) ?? []) prefix += String.fromCharCode(byte);
     expect(parseHeader(prefix)).toMatchObject({sessionId: 'session-1', kind: 'offer'});
   });
 
-  it('collects the codes in any order and reports repeats and other sequences', async () => {
-    const codes = await createPairingCodes('B'.repeat(OFFER_LENGTH), offerOptions);
-    const other = await createPairingCodes('C'.repeat(OFFER_LENGTH), {
+  it('collects the codes in any order and reports repeats and other sequences', () => {
+    const codes = createPairingCodes('B'.repeat(OFFER_LENGTH), offerOptions);
+    const other = createPairingCodes('C'.repeat(OFFER_LENGTH), {
       ...offerOptions,
       sessionId: 'session-2'
     });
@@ -97,15 +98,15 @@ describe('pairing codes', () => {
 
     for (const read of all.slice(0, last).reverse()) assembler.add(read);
     expect(assembler.isComplete()).toBe(true);
-    expect((await assembler.assemble()).payload).toBe('B'.repeat(OFFER_LENGTH));
+    expect(assembler.assemble().payload).toBe('B'.repeat(OFFER_LENGTH));
 
     assembler.clear();
     expect(assembler.receivedCount()).toBe(0);
     expect(assembler.requiredCount()).toBe(0);
   });
 
-  it('refuses a position that arrives twice with different content', async () => {
-    const codes = await createPairingCodes('D'.repeat(OFFER_LENGTH), offerOptions);
+  it('refuses a position that arrives twice with different content', () => {
+    const codes = createPairingCodes('D'.repeat(OFFER_LENGTH), offerOptions);
     const [first] = reads(codes);
     const assembler = new PairingAssembler();
     assembler.add(first!);
@@ -116,19 +117,17 @@ describe('pairing codes', () => {
     );
   });
 
-  it('refuses a message that fails its hash or its length', async () => {
-    const codes = await createPairingCodes('E'.repeat(64), offerOptions);
-    const damaged = codes.text.replace(/E$/u, 'F');
-    await expect(readPairingMessage(damaged)).rejects.toMatchObject({code: 'hash-mismatch'});
-    await expect(readPairingMessage(`${codes.text}E`)).rejects.toMatchObject({
-      code: 'length-mismatch'
-    });
-    expect((await readPairingMessage(codes.text)).payload).toBe('E'.repeat(64));
+  it('refuses a message of the wrong length', () => {
+    const codes = createPairingCodes('E'.repeat(64), offerOptions);
+    expect(() => parseMessage(`${codes.text}E`)).toThrowError(
+      expect.objectContaining({code: 'length-mismatch'})
+    );
+    expect(parseMessage(codes.text).payload).toBe('E'.repeat(64));
   });
 
-  it('carries the answer back with the offer session and reply-to message ID', async () => {
-    const offer = await createPairingCodes('offer-code', offerOptions);
-    const answer = await createPairingCodes('answer-code', {
+  it('carries the answer back with the offer session and reply-to message ID', () => {
+    const offer = createPairingCodes('offer-code', offerOptions);
+    const answer = createPairingCodes('answer-code', {
       senderPeerId: 'cam-A',
       targetPeerId: 'studio',
       kind: 'answer',
@@ -143,37 +142,134 @@ describe('pairing codes', () => {
     });
   });
 
-  it('rejects an answer without reply-to and an offer that sets it', async () => {
-    await expect(
-      createPairingCodes('x', {...offerOptions, kind: 'answer'})
-    ).rejects.toMatchObject({code: 'invalid-argument'});
-    await expect(
-      createPairingCodes('x', {...offerOptions, replyTo: 'session-0.abc'})
-    ).rejects.toMatchObject({code: 'invalid-argument'});
+  it('rejects an answer without reply-to and an offer that sets it', () => {
+    expect(() => createPairingCodes('x', {...offerOptions, kind: 'answer'})).toThrowError(
+      expect.objectContaining({code: 'invalid-argument'})
+    );
+    expect(() => createPairingCodes('x', {...offerOptions, replyTo: 'session-0.abc'})).toThrowError(
+      expect.objectContaining({code: 'invalid-argument'})
+    );
   });
 
-  it('refuses a version cap that is not a QR version', async () => {
+  it('refuses a version cap that is not a QR version', () => {
     for (const maxVersion of [0, 41, 12.5]) {
-      await expect(
-        createPairingCodes('x', {...offerOptions, maxVersion})
-      ).rejects.toMatchObject({code: 'invalid-argument'});
+      expect(() => createPairingCodes('x', {...offerOptions, maxVersion})).toThrowError(
+      expect.objectContaining({code: 'invalid-argument'})
+    );
     }
   });
 
-  it('refuses codes that would need more than the Structured Append limit', async () => {
+  it('refuses codes that would need more than the Structured Append limit', () => {
     expect(MAX_PART_COUNT).toBe(16);
-    await expect(
-      createPairingCodes('G'.repeat(8000), {...offerOptions, maxVersion: 10})
-    ).rejects.toMatchObject({code: 'too-many-parts'});
-    await expect(
-      createPairingCodes('G'.repeat(MAX_MESSAGE_LENGTH + 1), {...offerOptions, maxVersion: 40})
-    ).rejects.toMatchObject({code: 'message-too-large'});
-    await expect(createPairingCodes('', offerOptions)).rejects.toMatchObject({
-      code: 'invalid-argument'
-    });
-    await expect(createPairingCodes('カメラ', offerOptions)).rejects.toMatchObject({
-      code: 'invalid-argument'
-    });
+    expect(() => createPairingCodes('G'.repeat(8000), {...offerOptions, maxVersion: 10})).toThrowError(
+      expect.objectContaining({code: 'too-many-parts'})
+    );
+    expect(() => createPairingCodes('G'.repeat(MAX_MESSAGE_LENGTH + 1), {...offerOptions, maxVersion: 40})).toThrowError(
+      expect.objectContaining({code: 'message-too-large'})
+    );
+    expect(() => createPairingCodes('', offerOptions)).toThrowError(
+      expect.objectContaining({code: 'invalid-argument'})
+    );
+    expect(() => createPairingCodes('カメラ', offerOptions)).toThrowError(
+      expect.objectContaining({code: 'invalid-argument'})
+    );
+  });
+});
+
+describe('a message split again', () => {
+  const payload = Array.from({length: OFFER_LENGTH}, (_unused, index) =>
+    String.fromCharCode(65 + ((index * 7) % 26))
+  ).join('');
+  const fine = () =>
+    createPairingCodes(payload, {...offerOptions, maxVersion: 20, errorCorrectionLevel: 'L'});
+
+  it('goes on with only what was not read, however often', () => {
+    const codes = fine();
+    expect(codes.symbols).toHaveLength(2);
+    const assembler = new PairingAssembler();
+    assembler.add(reads(codes)[1]!);
+    expect(assembler.header()).toBeUndefined();
+
+    const middle = resplit(codes, 'L', 16, [false, true]);
+    expect(middle.symbols).toHaveLength(2);
+    expect(assembler.add(reads(middle)[0]!)).toMatchObject({result: 'accepted', received: 1, count: 2});
+    expect(assembler.missingParts()).toEqual([1]);
+
+    const coarse = resplit(middle, 'M', 10, [true, false]);
+    expect(coarse.symbols.length).toBeLessThan(resplit(codes, 'M', 10).symbols.length / 2);
+    for (const read of reads(coarse).reverse()) {
+      expect(assembler.isComplete()).toBe(false);
+      assembler.add(read);
+    }
+    expect(assembler.missingParts()).toEqual([]);
+    expect(assembler.assemble().payload).toBe(payload);
+  });
+
+  it('keeps all that is left when none of the codes was read, and starts over on demand', () => {
+    const partly = resplit(fine(), 'L', 16, [true, false]);
+    expect(resplit(partly, 'M', 10, [false, false]).unread).toEqual(partly.unread);
+    const whole = resplit(partly, 'M', 10);
+    const assembler = new PairingAssembler();
+    for (const read of reads(whole)) assembler.add(read);
+    expect(assembler.assemble().payload).toBe(payload);
+    expect(resplit(partly, 'M', 10, [true, true])).toBe(partly);
+  });
+
+  it('holds every stretch that is left, in codes of one size, at any version', () => {
+    const {text, messageId} = fine();
+    for (const [level, version] of [['M', 10], ['L', 16], ['L', 20], ['H', 15], ['Q', 12]] as const) {
+      for (const unread of [
+        [{start: 0, end: text.length}],
+        [{start: 700, end: text.length}],
+        [{start: 0, end: 90}, {start: 400, end: 401}, {start: 800, end: 1300}],
+        [{start: text.length - 1, end: text.length}]
+      ]) {
+        const {symbols, ranges} = splitMessage(text, messageId, level, version, unread);
+        expect(new Set(symbols.map(({bytes}) => bytes.length)).size).toBe(1);
+        for (const {version: used} of symbols) expect(used).toBeLessThanOrEqual(version);
+        for (const {start, end} of unread) {
+          for (let at = start; at < end; at += 1) {
+            expect(ranges.some((range) => range.start <= at && at < range.end)).toBe(true);
+          }
+        }
+      }
+    }
+  });
+
+  it('tells codes of another message by their mark, also if count and parity agree', () => {
+    const [mine, other] = [reads(fine()), reads(fine())];
+    const assembler = new PairingAssembler();
+    assembler.add(mine[0]!);
+    expect(assembler.add({...other[1]!, parity: mine[1]!.parity})).toMatchObject({result: 'foreign'});
+  });
+
+  it('carries a message that fits one code as its text alone', () => {
+    const codes = createPairingCodes('short', offerOptions);
+    expect(codes.symbols).toHaveLength(1);
+    const assembler = new PairingAssembler();
+    assembler.add(reads(codes)[0]!);
+    expect(assembler.assemble().payload).toBe('short');
+    expect(new TextDecoder().decode(codes.symbols[0]!.bytes)).toBe(codes.text);
+  });
+
+  it('is not begun by codes that are something else', () => {
+    const bytes = new TextEncoder().encode('TWAH1111112222223');
+    const assembler = new PairingAssembler();
+    for (const count of [1, 3]) {
+      expect(() => assembler.add({index: 0, count, parity: 1, bytes})).toThrowError(
+        expect.objectContaining({code: 'unsupported-protocol'})
+      );
+    }
+    expect(assembler.isEmpty()).toBe(true);
+    assembler.add(reads(fine())[0]!);
+    expect(assembler.add({index: 0, count: 1, parity: 1, bytes})).toMatchObject({result: 'foreign'});
+  });
+
+  it('refuses the formats before', () => {
+    const bytes = new TextEncoder().encode('twqr/2\n{"sessionId":"s"}\n');
+    expect(() => new PairingAssembler().add({index: 0, count: 2, parity: 1, bytes})).toThrowError(
+      expect.objectContaining({code: 'unsupported-protocol'})
+    );
   });
 });
 
@@ -183,11 +279,10 @@ describe('pairing message text', () => {
     senderPeerId: 'a',
     targetPeerId: 'b',
     kind: 'offer' as const,
-    messageId: 's.abcdefabcdef',
+    messageId: 's.abcd',
     replyTo: '',
     createdAt: 1,
-    messageLength: 3,
-    messageHash: 'A'.repeat(43)
+    messageLength: 3
   };
 
   it('reads the header as soon as its line has ended', () => {
@@ -198,7 +293,7 @@ describe('pairing message text', () => {
     expect(parseHeader(text.slice(0, headerEnd + 1))).toEqual(header);
   });
 
-  it('rejects text that is not a pairing message, including the twqr/1 format', () => {
+  it('rejects text that is not a pairing message, including the formats before', () => {
     expect(() => parseHeader('https://example.com/')).toThrowError(
       expect.objectContaining({code: 'unsupported-protocol'})
     );

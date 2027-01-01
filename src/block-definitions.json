@@ -289,7 +289,7 @@
       "opcode": "pairingError",
       "blockType": "REPORTER",
       "text": "pairing error code of [SESSION]",
-      "description": "Returns the latest error code, such as hash-mismatch or peer-mismatch, or an empty string.",
+      "description": "Returns the latest error code, such as reply-mismatch or peer-mismatch, or an empty string.",
       "arguments": {
         "SESSION": {
           "type": "STRING",
@@ -407,8 +407,8 @@
     {
       "opcode": "setPairingQrFineness",
       "blockType": "COMMAND",
-      "text": "make pairing QR codes of [SESSION] up to version [VERSION] at error correction [LEVEL]",
-      "description": "Sets how fine the codes of this session may be, from 1 to 40, and their error correction: L, M, Q or H. Codes that were already made are made again from the same message.",
+      "text": "make pairing QR codes of [SESSION] up to version [VERSION] at error correction [LEVEL] without those read [READ]",
+      "description": "Sets how fine the codes of this session may be, from 1 to 40, and their error correction: L, M, Q or H. Codes that were already made are made again from the same message. READ holds a 0 or 1 for each of them in order, 1 for those the other device has read, and only the rest of the message is made into codes. Empty makes codes of the whole message.",
       "arguments": {
         "SESSION": {
           "type": "STRING",
@@ -421,6 +421,10 @@
         "LEVEL": {
           "type": "STRING",
           "defaultValue": "M"
+        },
+        "READ": {
+          "type": "STRING",
+          "defaultValue": ""
         }
       }
     }

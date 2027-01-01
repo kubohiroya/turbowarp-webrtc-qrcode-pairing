@@ -13,7 +13,7 @@ some other means, which is what this extension adds.
 
 ### Format
 
-`twqr/2`, like `twqr/1` before it, is **not compatible** with `twmp-qr/1` and does not read it. `twmp-qr/1` carries one peer
+`twqr/3`, like `twqr/1` and `twqr/2` before it, is **not compatible** with `twmp-qr/1` and does not read it. `twmp-qr/1` carries one peer
 name and no reply-to, so it cannot express:
 
 - which name the sender uses for itself versus for the receiver, and
@@ -94,7 +94,8 @@ optical conditions are not testable in CI:
 - [ ] Codes read out of order, and the same code read repeatedly, still assemble.
 - [ ] A code of another sequence is reported as `foreign` and does not disturb the one being collected.
 - [ ] A missing code is reported by `missing parts of [SESSION]` and never assembles.
-- [ ] A damaged sequence is reported with `hash-mismatch`, nothing reaches WebRTC, and the looping offer is collected again.
+- [ ] Codes that do not fit together are reported as `foreign`, nothing reaches WebRTC, and the looping offer is collected again.
+- [ ] After some of the codes were read, coarser codes of the rest complete the message.
 - [ ] Two camera machines pair one after another without their answers crossing.
 - [ ] Cancel, timeout and retry each release the display and the camera, and a code photographed
       before a retry is refused.

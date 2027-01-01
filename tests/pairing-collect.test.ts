@@ -1,6 +1,7 @@
 import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest';
 import {PairingController} from '../src/pairing/controller.js';
 import {parseHeader} from '../src/qr/message.js';
+import {PIECE_HEADER_BYTES} from '../src/qr/split.js';
 import type {QrRead} from '../src/ports/qr-scan.js';
 import {
   carry,
@@ -52,7 +53,7 @@ function report(pairing: PairingController, session = 's') {
   return {readCount, lastRead, lastReadDetail, receivedParts, requiredParts, phase};
 }
 
-/** The same code with two bytes changed alike: its parity still matches, its content does not. */
+/** The same code with other content. */
 function tampered(read: QrRead): QrRead {
   const bytes = read.bytes.slice();
   const end = bytes.length - 1;
@@ -61,10 +62,17 @@ function tampered(read: QrRead): QrRead {
   return {...read, bytes};
 }
 
+/** The same code with a character at its end that no pairing code has. */
+function garbled(read: QrRead): QrRead {
+  const bytes = read.bytes.slice();
+  bytes[bytes.length - 1] = 1;
+  return {...read, bytes};
+}
+
 describe('collecting a sequence', () => {
   it('reads the header across the first codes when it does not fit in one', async () => {
     const {hub, reads} = await smallCodeOffer('cam-A');
-    expect(parseHeader(readAt(reads, 0).text)).toBeUndefined();
+    expect(parseHeader(readAt(reads, 0).text.slice(PIECE_HEADER_BYTES))).toBeUndefined();
     const old = await smallCodeOffer('cam-A', 'old');
     expect(readAt(old.reads, 1).structuredAppend?.parity).not.toBe(
       readAt(reads, 1).structuredAppend?.parity
@@ -153,12 +161,12 @@ describe('collecting a sequence', () => {
     const camera = controller(new FakeWebRtc('camera'));
     camera.startAnswerPairing({sessionKey: 's', expectedLocalPeerId: ''});
 
-    const damaged = reads.map((read, index) => (index === reads.length - 1 ? tampered(read) : read));
-    await expect(carry(camera, 's', damaged)).rejects.toMatchObject({code: 'hash-mismatch'});
+    const damaged = reads.map((read, index) => (index === reads.length - 1 ? garbled(read) : read));
+    await expect(carry(camera, 's', damaged)).rejects.toMatchObject({code: 'invalid-envelope'});
     expect(report(camera)).toMatchObject({
       readCount: reads.length,
       lastRead: 'foreign',
-      lastReadDetail: 'hash-mismatch'
+      lastReadDetail: 'invalid-envelope'
     });
     hub.dispose();
     camera.dispose();

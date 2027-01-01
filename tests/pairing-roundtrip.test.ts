@@ -132,6 +132,72 @@ describe('offer and answer round trip', () => {
     camera.dispose();
   });
 
+  it('goes on with the rest of a message in coarser codes', async () => {
+    const {hub, camera, cameraRtc} = createPair(1100);
+    camera.startAnswerPairing({sessionKey: 's', expectedLocalPeerId: ''});
+    await hub.startOfferPairing({sessionKey: 's', localPeerId: 'studio', remotePeerId: 'cam-A'});
+    hub.setFineness('s', 20, 'L');
+    const fine = outgoingReads(hub, 's');
+    expect(fine).toHaveLength(2);
+    await camera.ingestQrRead('s', fine[0]!);
+
+    hub.setFineness('s', 10, 'M', '1000000');
+    const rest = outgoingReads(hub, 's');
+    await carry(camera, 's', rest.slice(1));
+    expect(camera.progress('s')).toMatchObject({
+      phase: 'receiving',
+      receivedParts: rest.length - 1,
+      requiredParts: rest.length,
+      missingParts: [1]
+    });
+    await camera.ingestQrRead('s', rest[0]!);
+    expect(camera.progress('s')).toMatchObject({phase: 'answer-ready', missingParts: []});
+    expect(cameraRtc.acceptedOffers).toHaveLength(1);
+
+    hub.setFineness('s', 10, 'M');
+    expect(outgoingReads(hub, 's').length).toBeGreaterThan(rest.length);
+    hub.dispose();
+    camera.dispose();
+  });
+
+  it('does not count a code that says something else, before or during a message', async () => {
+    const {hub, camera} = createPair(1100);
+    camera.startAnswerPairing({sessionKey: 's', expectedLocalPeerId: ''});
+    await hub.startOfferPairing({sessionKey: 's', localPeerId: 'studio', remotePeerId: 'cam-A'});
+    const text = 'TWAH1111112222223';
+    const bytes = new TextEncoder().encode(text);
+    const other = [
+      {text, bytes, structuredAppend: null},
+      {text, bytes, structuredAppend: {index: 0, count: 1, parity: 5}},
+      {text, bytes, structuredAppend: {index: 0, count: 3, parity: 5}}
+    ];
+    for (const read of other) await camera.ingestQrRead('s', read).catch(() => undefined);
+    expect(camera.progress('s')).toMatchObject({receivedParts: 0, requiredParts: 0, readCount: 0});
+    const reads = outgoingReads(hub, 's');
+    await camera.ingestQrRead('s', reads[0]!);
+    for (const read of other) await camera.ingestQrRead('s', read).catch(() => undefined);
+    expect(camera.progress('s')).toMatchObject({receivedParts: 1, requiredParts: reads.length});
+    await carry(camera, 's', reads.slice(1));
+    expect(camera.progress('s').phase).toBe('answer-ready');
+    hub.dispose();
+    camera.dispose();
+  });
+
+  it('takes the rest of a message from a code that is not part of a sequence', async () => {
+    const {hub, camera, cameraRtc} = createPair(1100);
+    camera.startAnswerPairing({sessionKey: 's', expectedLocalPeerId: ''});
+    await hub.startOfferPairing({sessionKey: 's', localPeerId: 'studio', remotePeerId: 'cam-A'});
+    const coarse = outgoingReads(hub, 's');
+    await carry(camera, 's', coarse.slice(0, -1));
+    hub.setFineness('s', 10, 'M', '1'.repeat(coarse.length - 1) + '0');
+    const [last, ...more] = outgoingReads(hub, 's');
+    expect(more).toEqual([]);
+    await camera.ingestQrRead('s', {...last!, structuredAppend: null});
+    expect(cameraRtc.acceptedOffers).toHaveLength(1);
+    hub.dispose();
+    camera.dispose();
+  });
+
   it('refuses a fineness no QR code has, and keeps the codes', async () => {
     const {hub, camera} = createPair(1100);
     await hub.startOfferPairing({sessionKey: 's', localPeerId: 'studio', remotePeerId: 'cam-A'});
