@@ -111,7 +111,7 @@ The caps (1 to 40) decide how fine each code gets. A single version 29-32 code f
 
 ## Requirements and safety
 
-- Node.js >=24 and pnpm 11.28.8.
+- Node.js >=24 and pnpm 12.31.0.
 - Companion extensions: `turbowarp-webrtc` for the connection, `turbowarp-zxing` 0.11.0 or later for decoding and `turbowarp-camera-source` for camera frames. Load them before this one, and [leave at least one block of each in the project](docs/integration-guide.md#1-before-you-start): TurboWarp does not load an extension of which a project uses no block. Earlier `turbowarp-zxing` versions return text only and are refused with `qr-decoder-missing`.
 - `turbowarp-webrtc` must publish runtime capability v3, which adds `acceptOffer`, `getAnswer`, `acceptAnswer`, `connectionState`, `hasPeer` and `closePeer`. Version 0.4.0 publishes it; 0.3.0 and earlier publish v2, which can produce an offer but not accept one, so a round trip cannot complete.
 - Carrying a code by QR does not make a connection reachable. Network conditions, ICE and STUN/TURN belong to `turbowarp-webrtc`.
